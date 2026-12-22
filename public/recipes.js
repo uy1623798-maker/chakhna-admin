@@ -23,7 +23,7 @@ function setPlateEstimates(outlet){
  'Garlic Chicken':{...coating,...sauce,Chicken:180,Garlic:20,Onion:30,Capsicum:20,'Cooking oil':23,Spices:4,Salt:2},
  'Veg Fried Rice':{...rice,Carrot:30,Cabbage:40,Capsicum:25}
  }
- if(!outlet.demo||outlet.products.length!==9||outlet.products.some(p=>!Object.hasOwn(plates,p.name)))throw Error('Unexpected menu')
+ if(outlet.products.length!==9||outlet.products.some(p=>!Object.hasOwn(plates,p.name)))throw Error('Unexpected menu')
  for(const [name,unit,qty,min,cost] of additions){
  if(outlet.stock.some(s=>s.name===name))throw Error('Already configured')
  outlet.stock.push({name,unit,qty,min,cost,estimated:true})
@@ -36,3 +36,4 @@ function setPlateEstimates(outlet){
  }
 }
 if(typeof module!=='undefined')module.exports=setPlateEstimates
+
