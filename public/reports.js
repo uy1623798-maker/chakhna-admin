@@ -143,7 +143,7 @@ setInterval(()=>document.querySelectorAll('[data-start]').forEach(el=>el.textCon
 
 outletData('/data').then(r=>r.json()).then(data=>{
  if(location.hash==='#reports')page='Reports';if(data){d=data;syncStatus(true);render()}
- else{seed();setPlateEstimates(d);save('Sample outlet')}
+ else{seed();setPlateEstimates(d);save('Initialized empty outlet')}
 }).catch(()=>{$('article').textContent='Unable to load outlet. Check the local server and reload.'})
 window.addEventListener('hashchange',()=>{if(location.hash==='#reports'&&d)nav('Reports')})
 

@@ -1,13 +1,13 @@
 // Per plate in grams, millilitres or pieces. Stock prices are illustrative INR per kg, litre or piece.
 function setPlateEstimates(outlet){
  const additions=[
- ['Onion','kg',5,1,40],['Capsicum','kg',3,1,90],['Garlic','kg',1,.2,210],
- ['Ginger','kg',1,.2,120],['Green chilli','kg',.5,.1,90],['Spring onion','kg',1,.2,100],
- ['Cornflour','kg',2,.5,75],['Maida','kg',2,.5,45],['Soy sauce','L',1,.2,140],
- ['Red chilli sauce','L',2,.4,130],['Ketchup','L',2,.4,110],['Vinegar','L',1,.2,70],
- ['Curd','kg',2,.5,85],['Besan','kg',1,.2,100],['Lemon juice','L',1,.2,180],
- ['Mint chutney','kg',1,.25,140],['Carrot','kg',2,.5,60],['Cabbage','kg',3,.5,35],
- ['Salt','kg',1,.2,25],['Sugar','kg',1,.2,50],['Chicken wings','kg',4,1,220]
+ ['Onion','kg',0,1,40],['Capsicum','kg',0,1,90],['Garlic','kg',0,.2,210],
+ ['Ginger','kg',0,.2,120],['Green chilli','kg',0,.1,90],['Spring onion','kg',0,.2,100],
+ ['Cornflour','kg',0,.5,75],['Maida','kg',0,.5,45],['Soy sauce','L',0,.2,140],
+ ['Red chilli sauce','L',0,.4,130],['Ketchup','L',0,.4,110],['Vinegar','L',0,.2,70],
+ ['Curd','kg',0,.5,85],['Besan','kg',0,.2,100],['Lemon juice','L',0,.2,180],
+ ['Mint chutney','kg',0,.25,140],['Carrot','kg',0,.5,60],['Cabbage','kg',0,.5,35],
+ ['Salt','kg',0,.2,25],['Sugar','kg',0,.2,50],['Chicken wings','kg',0,1,220]
  ]
  const coating={Cornflour:20,Maida:10,Ginger:4,Garlic:7,'Green chilli':3}
  const sauce={'Soy sauce':8,'Red chilli sauce':12,Ketchup:10,Vinegar:4,'Spring onion':5,Sugar:2}

@@ -1,7 +1,7 @@
 const staticDemo=location.hostname.endsWith('.github.io')
 async function outletData(url,options={}){
  if(!staticDemo)return fetch(url,options)
- const key='chakhna-admin:v1'
+ const key='chakhna-admin:v2'
  const read=()=>JSON.parse(localStorage.getItem(key))
  if(options.method!=='POST')return Response.json(read())
  const write=()=>{

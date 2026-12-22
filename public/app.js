@@ -10,16 +10,7 @@ function seed(){
  d={version:0,outlet_id:1,name:'Kanpur',demo:true,log:[],moves:[],bills:[],closes:[],offers:[],staff:[{name:'Aarav Sharma',role:'Owner',shift:'Full day'}],orders:[],expenses:[],customers:['Riya Gupta','Aditya Singh','Kabir Verma','Ananya Rai','Rohan Mishra','Priya Jain'].map((name,i)=>({name,phone:'000000000'+i,created:date(8)})),suppliers:[{name:'Kanpur Foods'}],
  stock:['Chicken','Paneer','Cooking oil','Potato','Rice','Eggs','Spices','Packaging'].map((name,i)=>({name,unit:['kg','kg','L','kg','kg','pcs','kg','pcs'][i],qty:[2.4,1.2,3,8,12,32,4,120][i],min:[5,2,5,3,4,12,1,30][i],cost:[260,340,135,30,70,7,450,4][i]})),
  products:['Chilli Chicken','Paneer Tikka','Chicken Fried Rice','Chilli Potato','Chicken Lollipop','Egg Fried Rice','Chilli Paneer','Garlic Chicken','Veg Fried Rice'].map((name,i)=>({name,price:[149,149,149,69,119,99,99,149,69][i],cat:['Chicken','Veg','Chicken','Veg','Chicken','Egg','Veg','Chicken','Veg'][i],extra:7,recipe:[[.18,0,.1,0,.2,0,0,.18,0][i],[0,.15,0,0,0,0,.12,0,0][i],.025,i===3?.24:0,[2,5,8].includes(i)?.14:0,i===5?2:0,.012,1]}))}
- let n=1000
- for(let day=7;day>=0;day--){
- d.expenses.push({date:date(day),category:'Staff wages',amount:1450,method:'Cash'},{date:date(day),category:'Rent',amount:700,method:'UPI'})
- let counts=day?[1,3,6,4,2,5,7,4,8,12,9,5,3]:[1,4,8,5,3,6,10,7,12,17,11,6,3]
- counts.forEach((count,h)=>{for(let k=0;k<count;k++){
- let i=[0,1,2,3,0,1,4,5,2,0,6,3,7,1,8,4,2,0,1,3,0,2,1,0,4,5,3,0,1,2,0][(n*7)%31],p=d.products[i],qty=n%5===0?2:1,total=qty*p.price,dt=date(day)
- d.orders.unshift({id:++n,date:dt,time:(h+10)+':'+String(Math.floor(k*60/count)).padStart(2,'0'),items:[{i,qty,price:p.price,cost:cost(p),recipe:p.recipe}],total,stage:4,staff:0,customer:n%3?n%6:null,channel:['Counter','Phone','Counter','WhatsApp'][n%4],payments:[{date:dt,method:n%3?'UPI':'Cash',amount:total}]})
- }})
- }
- ;[2,3,1,4,0].forEach((s,i)=>{d.orders[i].stage=s;if(i%2===0)d.orders[i].payments=[]})
+ d.orders=[];d.expenses=[];d.customers=[];d.suppliers=[];d.stock.forEach(s=>s.qty=0);d.demo=false;d.staff=[{name:'Owner',role:'Owner',shift:'Full day'}]
 }
 async function save(action){
  if(busy)return
@@ -269,7 +260,7 @@ function closing(){
  let net=method=>{let total=a=>sum(a.filter(p=>p.date===date()&&p.method===method),p=>p.amount);return total(d.orders.flatMap(o=>o.payments))-total(d.expenses)-total(d.bills.flatMap(b=>b.payments))}
  form('Daily closing · '+date(),'<p>Cash movement '+money(net('Cash'))+' · Net UPI '+money(net('UPI'))+'</p>'+['Review pending tickets & refunds','Check stock and waste','Verify expenses and supplier payments'].map(t=>'<label><input type=checkbox required> '+t+'</label>').join('')+field('open','Opening cash',0,'number','required')+field('cash','Physical cash','','number','required')+field('upi','Actual net UPI','','number','required min=-99999999'),f=>{d.closes.unshift({...f,date:date(),expected:f.open+net('Cash'),digital:net('UPI')});save('Daily closing')})
 }
-function settings(){return panel('Outlet settings','<p>'+safe(d.name)+' · '+(d.demo?'Sample transactions':'Local outlet')+'</p><p>Local demo with operator views. Anyone with access to this browser can switch roles. Use sample customer details only.</p><div class=tabs>'+btn('Rename outlet','renameOutlet()')+btn('Download backup','backup()')+(d.demo?btn('Clear sample records','clearDemo()'):'')+'</div>')}
+function settings(){return panel('Outlet settings','<p>'+safe(d.name)+' · '+(d.demo?'Sample transactions':'Outlet')+'</p><p>Set opening stock and actual ingredient costs before taking orders.</p><div class=tabs>'+btn('Rename outlet','renameOutlet()')+btn('Download backup','backup()')+(d.demo?btn('Clear sample records','clearDemo()'):'')+'</div>')}
 function renameOutlet(){form('Outlet',field('name','Name',d.name,'text','required'),f=>{d.name=f.name;save('Renamed outlet')})}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='chakhna-'+date()+'.json';a.click()}
 function clearDemo(){if(prompt('This clears ALL transactions, customers, suppliers, staff except the owner, and logs including your test entries. Menu and stock items remain with zero quantities. Type CLEAR to continue.')!=='CLEAR')return
