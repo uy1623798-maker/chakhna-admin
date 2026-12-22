@@ -228,9 +228,14 @@ function product(i){
  })
  ;($('form').oninput=()=>{let e=$('form').elements,c=cost({recipe:readRecipe(Object.fromEntries(new FormData($('form')))),extra:+e.extra.value});$('#calc').textContent='Cost '+money(c)+' · 50% margin price '+money(2*c)})()
 }
+function addDemoInventory(){
+ if(d.stock.some(s=>s.qty>0))return alert('Stock already entered. Demo stock can only be added to an empty inventory.')
+ d.stock.forEach((s,i)=>{const q=Math.max(s.min*2,s.unit==='pcs'?20:1);move(i,q,'Demo opening stock');s.demoStock=true})
+ save('Added demo inventory')
+}
 function inventory(){
  const used=d.moves.filter(m=>m.orderId&&m.date===date()&&m.q<0)
- return panel('Stock levels',(d.stock.some(s=>s.estimated)?'<p>New ingredients have estimated opening quantities and unit costs. Verify before service.</p>':'')+'<p>Kitchen usage today · '+new Set(used.map(m=>m.orderId)).size+' tickets marked ready. Usage includes cooked orders before any returns.</p>'+table('Item|Balance|Kitchen used today|Minimum|Unit cost|Expiry|Action',d.stock.map((s,i)=>[btn(safe(s.name),'stockItem('+i+')','plain')+(s.estimated?badge('Estimate','gray'):''),badge(s.qty+' '+s.unit,low().includes(s)?'orange':'green'),portion(s,+sum(used.filter(m=>m.i===i),m=>-m.q).toFixed(4)),s.min,money(s.cost),safe(s.expiry||'—'),btn('Update','adjust('+i+')')])),btn('+ Item','stockItem(d.stock.length)','primary'))+panel('Stock movements',table('Date|Item|Change|Balance|Reason|Loss',d.moves.map(m=>[m.date+' '+(m.time||''),safe(d.stock[m.i].name),m.q,m.balance,safe(m.reason),money(m.loss)])))
+ return panel('Stock levels',(d.stock.some(s=>s.estimated)?'<p>New ingredients have estimated opening quantities and unit costs. Verify before service.</p>':'')+'<p>Kitchen usage today · '+new Set(used.map(m=>m.orderId)).size+' tickets marked ready. Usage includes cooked orders before any returns.</p>'+table('Item|Balance|Kitchen used today|Minimum|Unit cost|Expiry|Action',d.stock.map((s,i)=>[btn(safe(s.name),'stockItem('+i+')','plain')+(s.estimated?badge('Estimate','gray'):'')+(s.demoStock?badge('Demo stock','orange'):''),badge(s.qty+' '+s.unit,low().includes(s)?'orange':'green'),portion(s,+sum(used.filter(m=>m.i===i),m=>-m.q).toFixed(4)),s.min,money(s.cost),safe(s.expiry||'—'),btn('Update','adjust('+i+')')])),btn('+ Item','stockItem(d.stock.length)','primary')+(d.stock.every(s=>s.qty===0)?btn('Add demo stock','addDemoInventory()'):'') )+panel('Stock movements',table('Date|Item|Change|Balance|Reason|Loss',d.moves.map(m=>[m.date+' '+(m.time||''),safe(d.stock[m.i].name),m.q,m.balance,safe(m.reason),money(m.loss)])))
 }
 function stockItem(i){
  let s=d.stock[i]||{}
@@ -242,7 +247,7 @@ function adjust(i){
  let q=[0,4].includes(+f.type)?f.q:-f.q
  if(!q||s.qty+q<0)return alert('Invalid quantity')
  if(+f.type===0){s.cost=f.cost;d.bills.unshift({supplier:+f.supplier,date:date(),i,q,total:q*f.cost,payments:[]})}
- move(i,q,types[f.type]+' '+f.notes,q<0?-q*s.cost:0);save(types[f.type]+' '+s.name)
+ s.demoStock=false;move(i,q,types[f.type]+' '+f.notes,q<0?-q*s.cost:0);save(types[f.type]+' '+s.name)
  })
 }
 function suppliers(){return panel('Suppliers',table('Supplier|Phone|Outstanding',d.suppliers.map((s,i)=>[safe(s.name),safe(s.phone),money(sum(d.bills.filter(b=>b.supplier===i),due))])),btn('+ Supplier','supplier()','primary'))+panel('Purchase invoices',table('Date|Supplier|Item|Total|Balance|Payment',d.bills.map((b,i)=>[b.date,safe(d.suppliers[b.supplier].name),safe(d.stock[b.i].name),money(b.total),money(due(b)),due(b)?btn('Pay','payBill('+i+')'):'Paid'])),link('Inventory','Record purchase'))}
