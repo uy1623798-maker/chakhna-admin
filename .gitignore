@@ -1,0 +1,5 @@
+node_modules/
+*.sqlite*
+test.png
+shot.png
+report-test.png
