@@ -6,12 +6,7 @@ const sum=(a,f)=>a.reduce((n,x)=>n+f(x),0),money=n=>'₹'+n.toLocaleString('en-I
 const stages=['New','Accepted','Preparing','Ready','Completed','Cancelled','Refunded'],paid=o=>sum(o.payments,p=>p.amount),due=o=>o.total-paid(o),active=o=>o.stage<4
 const cost=p=>p.recipe.reduce((n,q,i)=>n+q*d.stock[i].cost,0)+p.extra
 const available=p=>Math.min(...p.recipe.map((q,i)=>q?Math.floor((d.stock[i].qty+1e-9)/q):Infinity))
-function seed(){
- d={version:0,outlet_id:1,name:'Kanpur',demo:true,log:[],moves:[],bills:[],closes:[],offers:[],staff:[{name:'Aarav Sharma',role:'Owner',shift:'Full day'}],orders:[],expenses:[],customers:['Riya Gupta','Aditya Singh','Kabir Verma','Ananya Rai','Rohan Mishra','Priya Jain'].map((name,i)=>({name,phone:'000000000'+i,created:date(8)})),suppliers:[{name:'Kanpur Foods'}],
- stock:['Chicken','Paneer','Cooking oil','Potato','Rice','Eggs','Spices','Packaging'].map((name,i)=>({name,unit:['kg','kg','L','kg','kg','pcs','kg','pcs'][i],qty:[2.4,1.2,3,8,12,32,4,120][i],min:[5,2,5,3,4,12,1,30][i],cost:[260,340,135,30,70,7,450,4][i]})),
- products:['Chilli Chicken','Paneer Tikka','Chicken Fried Rice','Chilli Potato','Chicken Lollipop','Egg Fried Rice','Chilli Paneer','Garlic Chicken','Veg Fried Rice'].map((name,i)=>({name,price:[149,149,149,69,119,99,99,149,69][i],cat:['Chicken','Veg','Chicken','Veg','Chicken','Egg','Veg','Chicken','Veg'][i],extra:7,recipe:[[.18,0,.1,0,.2,0,0,.18,0][i],[0,.15,0,0,0,0,.12,0,0][i],.025,i===3?.24:0,[2,5,8].includes(i)?.14:0,i===5?2:0,.012,1]}))}
- d.orders=[];d.expenses=[];d.customers=[];d.suppliers=[];d.stock.forEach(s=>s.qty=0);d.demo=false;d.staff=[{name:'Owner',role:'Owner',shift:'Full day'}]
-}
+function seed(){d=catalog()}
 async function save(action){
  if(busy)return
  busy=true;document.body.inert=true
@@ -40,7 +35,7 @@ function render(){
 function metrics(offset=0){
  let len=[1,1,7,30][period],end=(period===1?1:0)+offset*len,within=x=>x.date>=date(end+len-1)&&x.date<=date(end)
  let all=d.orders.filter(within),done=all.filter(o=>o.stage===4),sales=sum(done,o=>o.total),spend=sum(d.expenses.filter(within),e=>e.amount),gross=sales-sum(done,o=>sum(o.items,x=>x.cost*x.qty)),profit=gross-spend-sum(d.moves.filter(within),m=>m.loss||0)
- let top=d.products.map((p,i)=>{let lines=done.flatMap(o=>o.items.filter(x=>x.i===i).map(x=>({...x,ratio:o.total/(o.total+(o.discount||0)||1)})));return {i,name:p.name,qty:sum(lines,x=>x.qty),value:sum(lines,x=>x.qty*x.price*x.ratio),gain:sum(lines,x=>x.qty*(x.price*x.ratio-x.cost))}}).filter(x=>x.qty).sort((a,b)=>b.qty-a.qty)
+ let top=d.products.map((p,i)=>{let lines=done.flatMap(o=>o.items.filter(x=>x.i===i).map(x=>({...x,ratio:(o.total-(o.tip||0))/(o.total-(o.tip||0)+(o.discount||0)||1)})));return {i,name:p.name,qty:sum(lines,x=>x.qty),value:sum(lines,x=>x.qty*x.price*x.ratio),gain:sum(lines,x=>x.qty*(x.price*x.ratio-x.cost))}}).filter(x=>x.qty).sort((a,b)=>b.qty-a.qty)
  return {within,all,done,sales,spend,gross,profit,top,values:[sales,all.length,sales/(done.length||1),profit]}
 }
 function curve(a,w,h,max){
@@ -75,19 +70,19 @@ function form(title,fields,fn,label='Save'){
 function switchUser(){form('Switch operator',select('i','Demo operator',d.staff.map(u=>u.name+' · '+u.role),actor),f=>{actor=+f.i;nav(['Overview','Orders','Kitchen'].find(allowed))},'Switch')}
 function alerts(){modal('Notifications',low().map(s=>'<p>'+safe(s.name)+' · '+s.qty+' '+safe(s.unit)+' · '+(s.qty<=s.min?'Reorder':'Check expiry')+'</p>').join('')+link('Inventory','Review stock')+'<p>'+d.orders.filter(active).length+' open orders</p>'+link('Orders','Review orders'))}
 function orderTable(list,short=false){
- return table('Order ID|'+(short?'Time':'Date & time')+'|Customer|Amount|Status'+(short?'':'|Payment|Channel'),list.map(o=>[btn('#'+o.id,'detail('+o.id+')','plain'),(short?'':o.date+' ')+o.time,safe(d.customers[o.customer]?.name||o.guest||'Walk-in'),money(o.total),badge(stages[o.stage],['blue','purple','orange','blue','green','gray','red'][o.stage]),...(short?[]:[o.stage>4?'—':due(o)?paid(o)?'Partial':'Unpaid':'Paid',o.channel])]))
+ return table('Order ID|'+(short?'Time':'Date & time')+'|Customer|Amount|Status'+(short?'':'|Payment|Channel'),list.map(o=>[btn('#'+o.id,'detail('+o.id+')','plain'),(short?'':o.date+' ')+o.time,customerLabel(o),money(o.total),tick(o.stage),...(short?[]:[paymentBadge(o),o.channel])]))
 }
 function tabs(labels,selected,action){return '<div class="tabs">'+labels.map((v,i)=>btn(safe(v),action+'('+i+')',v===selected?'selected':'')).join('')+'</div>'}
 const filters=['All','Open','Unpaid',...stages]
 function changeFilter(i){filter=filters[i];render()}
-function orders(){return panel('Order history',tabs(filters,filter,'changeFilter')+orderTable(d.orders.filter(o=>filter==='All'||filter===stages[o.stage]||filter==='Open'&&active(o)||filter==='Unpaid'&&o.stage<5&&due(o)>0)))}
-function kitchen(){return '<div class="tiles">'+(d.orders.filter(active).reverse().map(o=>panel('#'+o.id+' · '+o.time,lines(o)+'<p>'+safe(o.notes)+'</p>'+usageView(o)+next(o),badge(stages[o.stage],'orange'))).join('')||'No open tickets')+'</div>'}
-const lines=o=>o.items.map(x=>row(x.qty+' × '+safe(d.products[x.i].name),role()==='Kitchen'?'':money(x.qty*x.price),'line')).join('')
+function orders(){return tickets()+panel('Website pickup','<a target=_blank rel=noopener href=order.html>Open customer ordering page ↗</a>')+panel('Order history',searchBox()+tabs(filters,filter,'changeFilter')+orderTable(d.orders.filter(o=>filter==='All'||filter===stages[o.stage]||filter==='Open'&&active(o)||filter==='Unpaid'&&o.stage<5&&due(o)>0)))}
+function kitchen(){return tickets()}
+const lines=o=>o.items.map(x=>row(x.qty+' × '+safe(x.title||d.products[x.i].name)+' · '+(x.mode||'Pack'),role()==='Kitchen'?'':money(x.qty*x.price),'line')).join('')
 const next=o=>active(o)?btn(['Accept','Start preparing','Mark ready','Complete'][o.stage],'transition('+o.id+','+(o.stage+1)+')','primary'):''
 const methods=['Cash','UPI','Card','Other']
 function detail(id){
  let o=d.orders.find(x=>x.id===id)
- modal('Order #'+id,'<p>'+o.date+' · '+o.time+' · '+o.channel+' · '+stages[o.stage]+'</p>'+lines(o)+'<p>'+safe(o.notes)+'</p>'+usageView(o)+row('Discount',money(o.discount||0))+row('<h3>Total</h3>',money(o.total))+o.payments.map(p=>row(p.method+' '+safe(p.ref),money(p.amount))).join('')+'<p>Balance due '+money(o.stage>4?0:due(o))+'</p><div class="tabs">'+next(o)+(o.stage<5&&due(o)>0?btn('Record payment','payment('+id+')'):'')+(o.stage<5?btn(o.stage===4?'Refund':'Cancel','transition('+id+','+(o.stage===4?6:5)+')'):'')+btn('Print receipt','print()')+'</div>')
+ modal('Order #'+id,'<p>'+o.date+' · '+o.time+' · '+o.channel+' · '+stages[o.stage]+'</p>'+(o.webToken?'<p>Pickup · '+safe(o.guest)+' · '+safe(d.customers[o.customer]?.phone)+'</p>':'')+customerLabel(o)+' · '+safe(o.taste)+lines(o)+'<p>'+safe(o.notes)+'</p>'+usageView(o)+row('Discount',money(o.discount||0))+row('Tip / extra',money(o.tip||0))+row('<h3>Total</h3>',money(o.total))+o.payments.map(p=>row(p.method+' '+safe(p.ref),money(p.amount))).join('')+'<p>Balance due '+money(o.stage>4?0:due(o))+'</p><div class="tabs">'+next(o)+(o.stage<3?btn('Edit items','amend('+id+')'):'')+(o.stage<5&&due(o)>0?btn('Record payment','payment('+id+')'):'')+(o.stage<5?btn(o.stage===4?'Refund':'Cancel','transition('+id+','+(o.stage===4?6:5)+')'):'')+btn('Print receipt','print()')+'</div>')
 }
 function payment(id){let o=d.orders.find(x=>x.id===id);form('Payment #'+id,field('amount','Received',due(o),'number','required max='+due(o))+select('method','Method',methods)+field('ref','Reference'),f=>{if(f.amount<=0)return alert('Enter a positive amount');o.payments.push({...f,date:date(),method:methods[f.method]});save('Payment #'+id)})}
 function move(i,q,reason,loss=0){let s=d.stock[i];s.qty=+(s.qty+q).toFixed(4);d.moves.unshift({i,q,reason,loss,date:date(),balance:s.qty})}
@@ -158,7 +153,7 @@ function transition(id,s,disposition){
  if(s>=5)o.payments.push(...o.payments.map(p=>({...p,amount:-p.amount,date:date()})))
  if(s===2)o.started=Date.now()
  if(s===3&&o.started)o.minutes=Math.round((Date.now()-o.started)/60000)
- o.stage=s;save(stages[s]+' #'+id)
+ if(s===3)o.items.forEach(x=>x.done=true);o.stage=s;save(stages[s]+' #'+id)
 }
 function startOrder(){cart={};category='All';pos()}
 const cats=()=>['All',...new Set(d.products.map(p=>p.cat))]
@@ -167,29 +162,14 @@ function add(i,n){cart[i]=(cart[i]||0)+n;if(!cart[i])delete cart[i];pos()}
 function basket(){return Object.keys(cart).map(i=>({i:+i,qty:cart[i],price:d.products[i].price,recipe:d.products[i].recipe,cost:cost(d.products[i])}))}
 const subtotal=()=>sum(basket(),x=>x.price*x.qty)
 function pos(){
- modal('New order',tabs(cats(),category,'setCategory')+'<div class="products">'+d.products.map((p,i)=>category==='All'||p.cat===category?btn(photo(i)+safe(p.name)+'<small>'+money(p.price)+' · '+(isFinite(available(p))?available(p)+' left':'Available')+'</small>','add('+i+',1)'):'').join('')+'</div>'+basket().map(x=>row(safe(d.products[x.i].name),row(btn('−','add('+x.i+',-1)')+x.qty+btn('+','add('+x.i+',1)'),'','left'),'line')).join('')+(basket().length?usageView({items:basket(),stage:0})+btn('Checkout · '+money(subtotal()),'checkout()','primary'):''))
+ modal('New order','<input placeholder="Search dishes" oninput="document.querySelectorAll(&quot;.products button&quot;).forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(this.value.toLowerCase()))">'+tabs(cats(),category,'setCategory')+'<div class="products">'+d.products.map((p,i)=>category==='All'||p.cat===category?btn(photo(i)+safe(p.name)+'<small>'+money(p.price)+' · '+(isFinite(available(p))?available(p)+' left':'Available')+'</small>','add('+i+',1)'):'').join('')+'</div>'+basket().map(x=>row(safe(d.products[x.i].name),row(btn('−','add('+x.i+',-1)')+x.qty+btn('+','add('+x.i+',1)'),'','left'),'line')).join('')+(basket().length?usageView({items:basket(),stage:0})+btn('Checkout · '+money(subtotal()),'checkout()','primary'):''))
 }
-const channels=['Counter','Phone','WhatsApp']
+const channels=['Counter','Phone','WhatsApp','Website']
 const mobile=phone=>field('phone','Mobile for loyalty (optional)',phone,'tel','pattern="[0-9]{10}"')
-function checkout(){
- const missing=missingRecipe(basket());if(missing.length)return alert('Add a recipe in Menu & pricing for '+missing.join(', '))
- const issues=shortage(basket());if(issues.length)return alert(issues.join(', '))
- form('Checkout · '+money(subtotal()),btn('Edit items','pos()')+select('channel','Channel',channels)+field('notes','Instructions / customisation')+mobile('')+field('name','Customer name')+field('discount','Discount ₹',0,'number','max='+subtotal())+select('coupon','Offer',['None',...d.offers.map(o=>o.code+' · '+money(o.amount))])+select('method','Payment',['Unpaid',...methods])+field('ref','Payment reference')+'<h3 id=total></h3>',f=>{
- let discount=f.discount+(d.offers[f.coupon-1]?.amount||0)
- if(discount>subtotal())return alert('Discount exceeds subtotal')
- let total=subtotal()-discount,customer=f.phone?d.customers.findIndex(c=>c.phone===f.phone):null
- if(customer===-1)customer=d.customers.push({name:f.name||'Guest',phone:f.phone,created:date()})-1
- let id=(d.orders[0]?.id||1000)+1
- d.orders.unshift({id,date:date(),time:time(),stage:0,staff:actor,channel:channels[f.channel],notes:f.notes,customer,guest:f.name,discount,coupon:+f.coupon,total,items:basket(),payments:+f.method?[{method:methods[f.method-1],amount:total,ref:f.ref,date:date()}]:[]})
- page='Orders';filter='All';save('Created #'+id)
- },'Place order')
- let e=$('form').elements
- ;($('form').oninput=()=>$('#total').textContent='Total '+money(subtotal()-Number(e.discount.value)-(d.offers[e.coupon.value-1]?.amount||0)))()
-}
 function editCustomer(i){
  let c=d.customers[i]||{}
- form('Customer profile',field('name','Name',c.name,'text','required')+mobile(c.phone)+field('dob','Birthday for offers (optional)',c.dob,'date')+field('area','Locality',c.area)+field('notes','Notes / feedback',c.notes)+select('consent','WhatsApp promotions',['Opted out','Consent recorded'],+c.consent),f=>{
- if(!f.phone||d.customers.some((x,j)=>j!==i&&x.phone===f.phone))return alert('Enter a unique mobile number')
+ form('Customer profile',profile(i)+field('code','Customer ID',cid(i),'text','required')+field('taste','Taste preference',c.taste)+field('name','Name',c.name,'text','required')+mobile(c.phone)+field('dob','Birthday for offers (optional)',c.dob,'date')+field('area','Locality',c.area)+field('notes','Notes / feedback',c.notes)+select('consent','WhatsApp promotions',['Opted out','Consent recorded'],+c.consent),f=>{
+ if(/^C[0-9]+$/i.test(f.code.trim())&&f.code.trim().toUpperCase()!==("C"+String(i+1).padStart(4,"0")))return alert("Use another prefix for custom IDs");if(!f.code.trim()||d.customers.some((c,j)=>j!==i&&cid(j).toLowerCase()===f.code.trim().toLowerCase()))return alert('Choose a unique ID');f.code=f.code.trim();if(!f.phone||d.customers.some((x,j)=>j!==i&&x.phone===f.phone))return alert('Enter a unique mobile number')
  d.customers[i]={...f,created:c.created||date(),consent:!!+f.consent};save('Customer profile updated')
  })
 }
@@ -199,11 +179,11 @@ function customerRows(){
 }
 function customers(){
  let list=customerRows(),repeat=list.filter(x=>x.a.length>1).length
- return panel(list.length+' customers · '+repeat+' returning',table('Name|Mobile|Visits|Last visit|Spend|Points|Birthday',list.map(({c,i,a,total,birthday})=>[btn(safe(c.name),'editCustomer('+i+')','link')+(a.length>=5?badge('VIP','purple'):''),safe(c.phone),a.length,a[0]?.date||'—',money(total),Math.floor(total/100),birthday?badge(c.dob,'green'):safe(c.dob||'—')])),' '+btn('+ Customer','editCustomer(d.customers.length)','primary'))
+ return panel(list.length+' customers · '+repeat+' returning',searchBox()+table('ID|Name|Mobile|Visits|Last visit|Spend|Points|Birthday',list.map(({c,i,a,total,birthday})=>[safe(cid(i)),btn(safe(c.name),'editCustomer('+i+')','link')+(a.length>=5?badge('VIP','purple'):''),safe(c.phone),a.length,a[0]?.date||'—',money(total),Math.floor(total/100),birthday?badge(c.dob,'green'):safe(c.dob||'—')])),' '+btn('+ Customer','editCustomer(d.customers.length)','primary'))
 }
-function marketing(){return panel('Counter coupons',table('Code|Discount|Uses',d.offers.map((o,i)=>[safe(o.code),money(o.amount),d.orders.filter(x=>x.coupon===i+1&&x.stage===4).length])),btn('+ Offer','offer()','primary'))+panel('WhatsApp reminders','<p>Only opted-in customers are shown. Review each message in WhatsApp before sending.</p>'+table('Customer|Birthday within a week|Last order|Contact',customerRows().filter(x=>x.c.consent).map(({c,a,birthday})=>[safe(c.name),birthday?'Yes':'—',a[0]?.date||'—','<a target=_blank rel=noopener href="https://wa.me/91'+c.phone+'?text='+encodeURIComponent((birthday?'Happy birthday, ':'Hello ')+c.name+'! Greetings from Chakhna. Reply STOP to opt out.')+'">Open WhatsApp</a>'])))}
+function marketing(){return inactive()+panel('Counter coupons',table('Code|Discount|Uses',d.offers.map((o,i)=>[safe(o.code),money(o.amount),d.orders.filter(x=>x.coupon===i+1&&x.stage===4).length])),btn('+ Offer','offer()','primary'))+panel('WhatsApp reminders','<p>Only opted-in customers are shown. Review each message in WhatsApp before sending.</p>'+table('Customer|Birthday within a week|Last order|Contact',customerRows().filter(x=>x.c.consent).map(({c,a,birthday})=>[safe(c.name),birthday?'Yes':'—',a[0]?.date||'—','<a target=_blank rel=noopener href="https://wa.me/91'+c.phone+'?text='+encodeURIComponent((birthday?'Happy birthday, ':'Hello ')+c.name+'! Greetings from Chakhna. Reply STOP to opt out.')+'">Open WhatsApp</a>'])))}
 function offer(){form('New offer',field('code','Coupon code','','text','required')+field('amount','Discount ₹','','number','required'),f=>{d.offers.push(f);save('New coupon')})}
-function menu(){return panel('Menu & margins','<p>Click a dish to edit its per-plate quantities. Estimates use raw weights, dry rice and net oil consumption. One pack per plate.</p>'+table('Product|Category|Price|Cost|Contribution|Margin|Available',d.products.map((p,i)=>[row(photo(i)+btn(safe(p.name),'product('+i+')','plain')+(p.estimated?badge('Estimate','gray'):''),'','left'),safe(p.cat),money(p.price),money(cost(p)),money(p.price-cost(p)),((1-cost(p)/p.price)*100).toFixed(1)+'%',isFinite(available(p))?available(p):'—'])),btn('+ Product','product(d.products.length)','primary'))}
+function menu(){return panel('Menu & margins','<p>Click a dish to edit its per-plate quantities. Estimates use raw weights, dry rice and net oil consumption. One pack per plate.</p>'+searchBox()+table('Product|Category|Price|Cost|Contribution|Margin|Available',d.products.map((p,i)=>[row(photo(i)+btn(safe(p.name),'product('+i+')','plain')+(p.estimated?badge('Estimate','gray'):''),'','left'),safe(p.cat),money(p.price),money(cost(p)),money(p.price-cost(p)),((1-cost(p)/p.price)*100).toFixed(1)+'%',isFinite(available(p))?available(p):'—'])),btn('+ Product','product(d.products.length)','primary'))}
 function measure(s){
  const unit=s.unit.trim().toLowerCase()
  if(unit==='kg')return ['g',1000]
@@ -235,7 +215,7 @@ function addDemoInventory(){
 }
 function inventory(){
  const used=d.moves.filter(m=>m.orderId&&m.date===date()&&m.q<0)
- return panel('Stock levels',(d.stock.some(s=>s.estimated)?'<p>New ingredients have estimated opening quantities and unit costs. Verify before service.</p>':'')+'<p>Kitchen usage today · '+new Set(used.map(m=>m.orderId)).size+' tickets marked ready. Usage includes cooked orders before any returns.</p>'+table('Item|Balance|Kitchen used today|Minimum|Unit cost|Expiry|Action',d.stock.map((s,i)=>[btn(safe(s.name),'stockItem('+i+')','plain')+(s.estimated?badge('Estimate','gray'):'')+(s.demoStock?badge('Demo stock','orange'):''),badge(s.qty+' '+s.unit,low().includes(s)?'orange':'green'),portion(s,+sum(used.filter(m=>m.i===i),m=>-m.q).toFixed(4)),s.min,money(s.cost),safe(s.expiry||'—'),btn('Update','adjust('+i+')')])),btn('+ Item','stockItem(d.stock.length)','primary')+(d.stock.every(s=>s.qty===0)?btn('Add demo stock','addDemoInventory()'):'') )+panel('Stock movements',table('Date|Item|Change|Balance|Reason|Loss',d.moves.map(m=>[m.date+' '+(m.time||''),safe(d.stock[m.i].name),m.q,m.balance,safe(m.reason),money(m.loss)])))
+ return panel('Stock levels',(d.stock.some(s=>s.estimated)?'<p>New ingredients have estimated opening quantities and unit costs. Verify before service.</p>':'')+'<p>Kitchen usage today · '+new Set(used.map(m=>m.orderId)).size+' tickets marked ready. Usage includes cooked orders before any returns.</p>'+searchBox()+table('Item|Balance|Kitchen used today|Minimum|Unit cost|Expiry|Action',d.stock.map((s,i)=>[btn(safe(s.name),'stockItem('+i+')','plain')+(s.estimated?badge('Estimate','gray'):'')+(s.demoStock?badge('Demo stock','orange'):''),badge(s.qty+' '+s.unit,low().includes(s)?'orange':'green'),portion(s,+sum(used.filter(m=>m.i===i),m=>-m.q).toFixed(4)),s.min,money(s.cost),safe(s.expiry||'—'),btn('Update','adjust('+i+')')])),btn('+ Item','stockItem(d.stock.length)','primary')+(d.stock.every(s=>s.qty===0)?btn('Add demo stock','addDemoInventory()'):'') )+panel('Stock movements',table('Date|Item|Change|Balance|Reason|Loss',d.moves.map(m=>[m.date+' '+(m.time||''),safe(d.stock[m.i].name),m.q,m.balance,safe(m.reason),money(m.loss)])))
 }
 function stockItem(i){
  let s=d.stock[i]||{}
@@ -246,11 +226,11 @@ function adjust(i){
  form(safe(s.name),select('type','Movement',types)+field('q','Quantity ('+safe(s.unit)+')','','number','required')+field('notes','Reason')+select('supplier','Supplier for purchases',d.suppliers.map(x=>x.name))+field('cost','Purchase unit price',s.cost,'number','required'),f=>{
  let q=[0,4].includes(+f.type)?f.q:-f.q
  if(!q||s.qty+q<0)return alert('Invalid quantity')
- if(+f.type===0){s.cost=f.cost;d.bills.unshift({supplier:+f.supplier,date:date(),i,q,total:q*f.cost,payments:[]})}
+ if(+f.type===0){if(!d.suppliers.length)return alert('Add a supplier first');s.cost=f.cost;d.bills.unshift({supplier:+f.supplier,date:date(),i,q,total:q*f.cost,payments:[]})}
  s.demoStock=false;move(i,q,types[f.type]+' '+f.notes,q<0?-q*s.cost:0);save(types[f.type]+' '+s.name)
  })
 }
-function suppliers(){return panel('Suppliers',table('Supplier|Phone|Outstanding',d.suppliers.map((s,i)=>[safe(s.name),safe(s.phone),money(sum(d.bills.filter(b=>b.supplier===i),due))])),btn('+ Supplier','supplier()','primary'))+panel('Purchase invoices',table('Date|Supplier|Item|Total|Balance|Payment',d.bills.map((b,i)=>[b.date,safe(d.suppliers[b.supplier].name),safe(d.stock[b.i].name),money(b.total),money(due(b)),due(b)?btn('Pay','payBill('+i+')'):'Paid'])),link('Inventory','Record purchase'))}
+function suppliers(){return panel('Suppliers',table('Supplier|Phone|Outstanding',d.suppliers.map((s,i)=>[safe(s.name),safe(s.phone),money(sum(d.bills.filter(b=>b.supplier===i),due))])),btn('+ Supplier','supplier()','primary'))+panel('Purchase invoices',table('Date|Supplier|Item|Unit price|Total|Balance|Payment',d.bills.map((b,i)=>[b.date,safe(d.suppliers[b.supplier].name),safe(d.stock[b.i].name),money(b.total/b.q),money(b.total),money(due(b)),due(b)?btn('Pay','payBill('+i+')'):'Paid'])),link('Inventory','Record purchase'))}
 function supplier(){form('Supplier',field('name','Name','','text','required')+field('phone','Phone'),f=>{d.suppliers.push(f);save('Added supplier')})}
 const paymentFields=max=>field('amount','Amount ₹','','number','required '+(max?'max='+max:''))+select('method','Method',methods)
 function payBill(i){form('Supplier payment',paymentFields(due(d.bills[i])),f=>{d.bills[i].payments.push({...f,date:date(),method:methods[f.method]});save('Supplier payment')})}
@@ -263,7 +243,7 @@ function summary(m){return grid(panel('Payment summary',methods.map(method=>row(
 function inventorySummary(){return panel('Current stock & dues','<p>Supplier balance '+money(sum(d.bills,due))+'</p>'+low().map(s=>row(safe(s.name),s.qty+' '+safe(s.unit),'line')).join(''))}
 function closing(){
  let net=method=>{let total=a=>sum(a.filter(p=>p.date===date()&&p.method===method),p=>p.amount);return total(d.orders.flatMap(o=>o.payments))-total(d.expenses)-total(d.bills.flatMap(b=>b.payments))}
- form('Daily closing · '+date(),'<p>Cash movement '+money(net('Cash'))+' · Net UPI '+money(net('UPI'))+'</p>'+['Review pending tickets & refunds','Check stock and waste','Verify expenses and supplier payments'].map(t=>'<label><input type=checkbox required> '+t+'</label>').join('')+field('open','Opening cash',0,'number','required')+field('cash','Physical cash','','number','required')+field('upi','Actual net UPI','','number','required min=-99999999'),f=>{d.closes.unshift({...f,date:date(),expected:f.open+net('Cash'),digital:net('UPI')});save('Daily closing')})
+ form('Daily closing · '+date(),dailySummary()+'<p>Cash movement '+money(net('Cash'))+' · Net UPI '+money(net('UPI'))+'</p>'+['Review pending tickets & refunds','Check stock and waste','Verify expenses and supplier payments'].map(t=>'<label><input type=checkbox required> '+t+'</label>').join('')+field('open','Opening cash',0,'number','required')+field('cash','Physical cash','','number','required')+field('upi','Actual net UPI','','number','required min=-99999999'),f=>{d.closes.unshift({...f,date:date(),expected:f.open+net('Cash'),digital:net('UPI')});save('Daily closing')})
 }
 function settings(){return panel('Outlet settings','<p>'+safe(d.name)+' · '+(d.demo?'Sample transactions':'Outlet')+'</p><p>Set opening stock and actual ingredient costs before taking orders.</p><div class=tabs>'+btn('Rename outlet','renameOutlet()')+btn('Download backup','backup()')+(d.demo?btn('Clear sample records','clearDemo()'):'')+'</div>')}
 function renameOutlet(){form('Outlet',field('name','Name',d.name,'text','required'),f=>{d.name=f.name;save('Renamed outlet')})}

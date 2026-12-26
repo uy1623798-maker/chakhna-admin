@@ -56,12 +56,12 @@ function menuReport(m){
 }
 function profitReport(m){
  const discounts=sum(m.done,o=>o.discount||0),costs=m.sales-m.gross,loss=m.gross-m.spend-m.profit
- return grid(panel('Profit & loss',reportLines([['Sales before discounts',money(m.sales+discounts)],['Discounts',money(discounts)],['Net sales',money(m.sales)],['Recipe & variable costs',money(costs)],['Contribution',money(m.gross)],['Operating expenses',money(m.spend)],['Stock losses & other usage',money(loss)],['Estimated net profit',money(m.profit)],['Net margin',ratio(m.profit,m.sales)]])),panel('Cost ratios',reportLines([['Variable costs / sales',ratio(costs,m.sales)],['Operating expenses / sales',ratio(m.spend,m.sales)],['Contribution margin',ratio(m.gross,m.sales)]])+'<p>Stock purchases affect cash when paid. Recipe costs are counted on sale. Record only other operating costs under Expenses to avoid double counting.</p>'))+
+ return grid(panel('Profit & loss',reportLines([['Sales before discounts',money(m.sales+discounts)],['Discounts',money(discounts)],['Net sales incl. extras',money(m.sales)],['Of which tips / extras',money(sum(m.done,o=>o.tip||0))],['Recipe & variable costs',money(costs)],['Contribution',money(m.gross)],['Operating expenses',money(m.spend)],['Stock losses & other usage',money(loss)],['Estimated net profit',money(m.profit)],['Net margin',ratio(m.profit,m.sales)]])),panel('Cost ratios',reportLines([['Variable costs / sales',ratio(costs,m.sales)],['Operating expenses / sales',ratio(m.spend,m.sales)],['Contribution margin',ratio(m.gross,m.sales)]])+'<p>Stock purchases affect cash when paid. Recipe costs are counted on sale. Record only other operating costs under Expenses to avoid double counting.</p>'))+
  panel('Expense categories',table('Category|Entries|Amount|Share',countBy(d.expenses.filter(m.within),e=>e.category).map(([c,list])=>[safe(c),list.length,money(totalAmount(list)),ratio(totalAmount(list),m.spend)])),link('Expenses'))
 }
 function stockReport(m){
  const moves=d.moves.filter(m.within)
- return panel('Stock movement & current availability',table('Ingredient|Purchased|Kitchen usage|Other changes|Loss cost|On hand now|Dishes affected by low stock',d.stock.map((s,i)=>{
+ return panel('Wastage by ingredient',table('Item|Wasted|Waste / kitchen use and waste',d.stock.map((s,i)=>{const rows=moves.filter(x=>x.i===i),w=-sum(rows.filter(x=>x.reason.startsWith('Wastage')),x=>x.q);return [safe(s.name),portion(s,w),ratio(w,w-sum(rows.filter(x=>x.orderId),x=>x.q))]})))+panel('Stock movement & current availability',table('Ingredient|Purchased|Kitchen usage|Other changes|Loss cost|On hand now|Dishes affected by low stock',d.stock.map((s,i)=>{
  const entries=moves.filter(x=>x.i===i),kitchen=x=>x.orderId||/^Completed #/.test(x.reason),purchase=x=>x.reason.startsWith('Purchase ')
  const qty=fn=>portion(s,+sum(entries.filter(fn),x=>x.q).toFixed(4))
  return [safe(s.name),qty(purchase),portion(s,+Math.abs(sum(entries.filter(kitchen),x=>x.q)).toFixed(4)),qty(x=>!purchase(x)&&!kitchen(x)),money(sum(entries,x=>x.loss||0)),badge(portion(s,s.qty),low().includes(s)?'orange':'green'),s.qty<=s.min?d.products.filter(p=>p.recipe[i]).length:'—']
@@ -143,7 +143,7 @@ setInterval(()=>document.querySelectorAll('[data-start]').forEach(el=>el.textCon
 
 outletData('/data').then(r=>r.json()).then(data=>{
  if(location.hash==='#reports')page='Reports';if(data){d=data;syncStatus(true);render()}
- else{seed();setPlateEstimates(d);save('Initialized empty outlet')}
+ else{seed();save('Initialized empty outlet')}
 }).catch(()=>{$('article').textContent='Unable to load outlet. Check the local server and reload.'})
 window.addEventListener('hashchange',()=>{if(location.hash==='#reports'&&d)nav('Reports')})
 
