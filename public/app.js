@@ -18,20 +18,12 @@ async function save(action){
 }
 const groups={'Workspace':{'Overview':'layout-dashboard','Orders':'shopping-bag','Kitchen':'chef-hat','Customers':'users'},'Management':{'Menu & pricing':'utensils','Inventory':'boxes','Suppliers':'truck','Expenses':'wallet','Staff':'contact'},'Insights':{'Reports':'chart-no-axes-combined','Marketing':'megaphone'}}
 const role=()=>d.staff[actor].role,allowed=p=>role()==='Owner'||p==='Kitchen'||role()==='Cashier'&&['Orders','Customers'].includes(p)
-function nav(p){if(!allowed(p))return;if(location.hash==='#reports'&&p!=='Reports')history.replaceState(null,'',location.pathname);page=p;period=0;filter='All';dialog.close();document.body.classList.remove('open');render();scrollTo(0,0)}
+function nav(p){if(!allowed(p))return;history.replaceState(null,'',location.pathname+location.search+({Orders:'#orders',Reports:'#reports',Overview:'#overview'}[p]||''));page=p;period=0;filter='All';dialog.close();document.body.classList.remove('open');render();scrollTo(0,0)}
 const photo=i=>{let [f,x,y]=[[1,0,1],[1,4,1],[2,2,0],[0,0,1],[2,0,0],[2,3,1],[1,2,1],[1,3,0],[2,2,2]][i]||[0,2,1];return '<span class="food" style="background-image:url(food-'+f+'.webp);background-position:'+x*25+'% '+y*50+'%"></span>'}
 const row=(a,b='',c='')=>'<div class="row '+c+'">'+a+b+'</div>',panel=(t,body,action='')=>'<section>'+row('<h3>'+t+'</h3>',action,'head')+body+'</section>',badge=(t,c='')=>'<span class="badge '+c+'">'+safe(t)+'</span>',grid=(a,b)=>'<div class="grid">'+a+b+'</div>'
 const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p>No records yet</p>')+'</div>'
 const low=()=>d.stock.filter(s=>s.qty<=s.min||s.expiry&&s.expiry<=date(-3))
 const newButton=()=>btn(icon('plus')+'New Order','startOrder()','primary')
-function render(){
- $('aside').innerHTML='<strong class="brand"><span>'+icon('flame')+'</span>Chakhna</strong>'+Object.entries(groups).map(([g,links])=>Object.keys(links).some(allowed)?'<h5>'+g+'</h5>'+Object.entries(links).filter(([p])=>allowed(p)).map(([p,i])=>btn(icon(i)+p+(p==='Kitchen'&&d.orders.some(active)?'<b>'+d.orders.filter(active).length+'</b>':''),go(p),page===p?'selected':'')).join(''):'').join('')+'<footer>'+(allowed('Settings')?btn(icon('settings')+'Settings',go('Settings'),page==='Settings'?'selected':''):'')+btn(icon('repeat-2')+'Switch operator','switchUser()')+'</footer>'
- let u=d.staff[actor]
- $('header').innerHTML=row(btn(icon('menu'),"document.body.classList.toggle('open')",'mobile')+icon('store')+'<b>'+safe(d.name)+' Outlet</b>'+(staticDemo?badge('Browser demo','gray'):d.demo?badge('Demo','gray'):''),'','left')+row((allowed('Reports')?btn(icon('bell')+(low().length?'<em></em>':''),'alerts()','bell'):'')+btn('<span class="avatar">'+safe(u.name.split(' ').map(x=>x[0]).join('').slice(0,2))+'</span><span class="who">'+safe(u.name)+'<small>'+u.role+'</small></span>'+icon('chevron-down'),'switchUser()','profile'),'','left')
- let picker='<select onchange="period=+this.value;render()">'+['Today','Yesterday','Last 7 days','Last 30 days'].map((v,i)=>'<option value='+i+(period===i?' selected':'')+'>'+v+'</option>').join('')+'</select>'
- $('article').innerHTML=row('<h1>'+(page==='Overview'?'Business Overview':page)+'</h1>',row((['Overview','Reports','Expenses'].includes(page)?'<label class="period">'+icon('calendar-days')+picker+'</label>':'')+(['Overview','Orders'].includes(page)?newButton():''),'','left'),'title')+({'Overview':overview,'Orders':orders,'Kitchen':kitchen,'Customers':customers,'Menu & pricing':menu,'Inventory':inventory,'Expenses':expenses,'Suppliers':suppliers,'Staff':staff,'Reports':reports,'Marketing':marketing,'Settings':settings}[page])()
- icons()
-}
 function metrics(offset=0){
  let len=[1,1,7,30][period],end=(period===1?1:0)+offset*len,within=x=>x.date>=date(end+len-1)&&x.date<=date(end)
  let all=d.orders.filter(within),done=all.filter(o=>o.stage===4),sales=sum(done,o=>o.total),spend=sum(d.expenses.filter(within),e=>e.amount),gross=sales-sum(done,o=>sum(o.items,x=>x.cost*x.qty)),profit=gross-spend-sum(d.moves.filter(within),m=>m.loss||0)
@@ -47,18 +39,14 @@ function trend(a,color,id,w=92,h=34,max=Math.max(...a,1)){
  return '<defs><linearGradient id="g'+id+'" x2="0" y2="1"><stop stop-color="'+color+'" stop-opacity=".22"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs><path d="'+path+' V'+h+' H0 Z" fill="url(#g'+id+')"/><path d="'+path+'" stroke="'+color+'" stroke-width="'+(w>100?3:2)+'" fill="none"/>'
 }
 function hourly(m,i){return Array.from({length:24},(_,h)=>{let a=m.done.filter(o=>parseInt(o.time)===h),v=sum(a,o=>o.total);return [v,m.all.filter(o=>parseInt(o.time)===h).length,v/(a.length||1),v-sum(a,o=>sum(o.items,x=>x.cost*x.qty))][i]})}
-function overview(){
- let m=metrics(),prev=metrics(1),colors=['#ed3039','#397df6','#9255ea','#0dac76'],a=hourly(m,0),b=hourly(prev,0),lo=Math.min(10,a.findIndex((x,i)=>x||b[i])<0?10:a.findIndex((x,i)=>x||b[i])),hi=a[23]||b[23]?23:22
- let cards=m.values.map((v,i)=>{
- let old=prev.values[i],pct=old?(v-old)/Math.abs(old)*100:0
- return '<section class="metric" style="--color:'+colors[i]+'">'+row('<span>'+icon(['indian-rupee','shopping-bag','receipt-text','trending-up'][i])+'</span>'+[period?'Total sales':"Today’s sales",'Total orders','Avg. order value','Est. net profit'][i],'','left')+'<strong>'+(i===1?v:money(Math.round(v)))+'</strong><small>'+badge((pct>=0?'↗ ':'↘ ')+Math.abs(pct).toFixed(1)+'%',pct>=0?'green':'red')+' vs '+(period?'prior period':'yesterday')+'</small><svg class="spark" viewBox="0 -3 94 38">'+trend(hourly(m,i).slice(lo,hi+1),colors[i],i)+'</svg></section>'
- }).join('')
+function overviewChart(m,prev){
+ let colors=["#ed3039"],a=hourly(m,0),b=hourly(prev,0),lo=Math.min(10,a.findIndex((x,i)=>x||b[i])<0?10:a.findIndex((x,i)=>x||b[i])),hi=a[23]||b[23]?23:22
  a=a.slice(lo,hi+1);b=b.slice(lo,hi+1)
  let max=Math.max(1,Math.ceil(Math.max(...a,...b)/2000))*2000,hr=h=>(h%12||12)+(h<12?' AM':' PM')
  let chart='<div class="chart">'+Array.from({length:5},(_,i)=>'<div style="top:'+i*25+'%"><small>'+money(max*(4-i)/4)+'</small></div>').join('')+'<svg viewBox="0 0 600 200" preserveAspectRatio="none"><path d="'+curve(b,600,200,max)+'" stroke="#adb6c5" stroke-width="2" stroke-dasharray="6 5" fill="none"/>'+trend(a,colors[0],5,600,200,max)+'</svg>'+a.map((v,i)=>'<label style="left:'+100*i/(a.length-1)+'%">'+(i%Math.ceil(a.length/7)?'':hr(i+lo))+'<b>'+hr(i+lo)+' · '+money(v)+'</b></label>').join('')+'</div>'
- return '<div class="cards">'+cards+'</div>'+grid(panel('Sales overview',chart,'<small class="legend">● '+(period?'Selected':'Today')+'　<span>● '+(period?'Previous':'Yesterday')+'</span></small>'),panel('Top selling items',m.top.slice(0,5).map(x=>row(row(photo(x.i)+'<b>'+safe(x.name)+'</b>','','left'),'<small>'+x.qty+' sold</small><b>'+money(x.value)+'</b>','item')).join('')||'<p>No completed sales</p>',link('Reports')))+grid(panel('Recent orders',orderTable(m.all.slice(0,6),true),link('Orders')),panel('Stock alerts '+badge(low().length,'red'),low().map(s=>row(row(icon('triangle-alert')+safe(s.name),'','left'),badge(s.qty+' '+safe(s.unit),s.qty?'orange':'red'),'alert')).join('')||'Stock levels healthy',link('Inventory')))+summary(m)
+ return {chart,lo,hi}
 }
-function modal(title,html){dialog.innerHTML=row('<h2>'+title+'</h2>',btn(icon('x'),'dialog.close()','plain'))+html;if(!dialog.open)dialog.showModal();icons()}
+function modal(title,html){dialog.innerHTML='<p id=incoming hidden>New outlet activity. Close this window to refresh before saving.</p>'+row('<h2>'+title+'</h2>',btn(icon('x'),'dialog.close()','plain'))+html;if(!dialog.open)dialog.showModal();icons()}
 function field(name,label,value='',type='text',attrs=''){
  return '<label>'+label+'<input name="'+name+'" type="'+type+'" '+(type==='number'?'min=0 step=0.001 ':'')+attrs+' value="'+safe(value)+'"></label>'
 }
@@ -74,9 +62,9 @@ function orderTable(list,short=false){
 }
 function tabs(labels,selected,action){return '<div class="tabs">'+labels.map((v,i)=>btn(safe(v),action+'('+i+')',v===selected?'selected':'')).join('')+'</div>'}
 const filters=['All','Open','Unpaid',...stages]
-function changeFilter(i){filter=filters[i];render()}
-function orders(){return tickets()+panel('Website pickup','<a target=_blank rel=noopener href=order.html>Open customer ordering page ↗</a>')+panel('Order history',searchBox()+tabs(filters,filter,'changeFilter')+orderTable(d.orders.filter(o=>filter==='All'||filter===stages[o.stage]||filter==='Open'&&active(o)||filter==='Unpaid'&&o.stage<5&&due(o)>0)))}
-function kitchen(){return tickets()}
+
+
+
 const lines=o=>o.items.map(x=>row(x.qty+' × '+safe(x.title||d.products[x.i].name)+' · '+(x.mode||'Pack'),role()==='Kitchen'?'':money(x.qty*x.price),'line')).join('')
 const next=o=>active(o)?btn(['Accept','Start preparing','Mark ready','Complete'][o.stage],'transition('+o.id+','+(o.stage+1)+')','primary'):''
 const methods=['Cash','UPI','Card','Other']
@@ -258,3 +246,12 @@ function clearDemo(){if(prompt('This clears ALL transactions, customers, supplie
 document.addEventListener('click',e=>{if(!e.target.closest('aside,.mobile'))document.body.classList.remove('open')})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('open')})
 
+function liveTotals(m,full=false){
+ if(role()!=='Owner')return ''
+ const open=m.all.filter(active),valid=m.all.filter(o=>o.stage<5)
+ const collections=sum(d.orders.flatMap(o=>o.payments).filter(m.within),x=>x.amount)
+ const stats=[['Open orders · '+open.length,sum(open,o=>o.total)],['Collected',collections],['Balance due',sum(valid,due)]]
+ if(full)stats.unshift(['Sales · '+m.done.length+' completed',m.sales])
+ if(full)stats.push(['Est. net profit',m.profit])
+ return '<section class="liveTotals">'+row('<b>'+['Today','Yesterday','Last 7 days','Last 30 days'][period]+' · '+m.all.length+' orders</b>',page==='Reports'?'':link('Reports','View reports'))+'<div class="totalsList">'+stats.map(([name,value])=>'<div><small>'+name+'</small><strong>'+money(value)+'</strong></div>').join('')+'</div><small>'+(m.all.length?'Open bills move to sales on completion. Collections include recorded payments less refunds.':'No orders recorded for this period. New bills appear here as soon as they are placed.')+'</small></section>'
+}

@@ -93,7 +93,7 @@ console.log('Passed: mixed plates, ready, reload, completion, refund, shortage, 
 const web=await b.newPage()
 web.on('pageerror',e=>{console.error(e);process.exit(1)})
 web.setDefaultTimeout(6000)
-await web.goto(p.url()+'order.html')
+await web.goto(new URL('/order.html',p.url()).href)
 await web.locator('.dish button').first().click()
 await web.fill('[name=name]','Test Guest')
 await web.fill('[name=phone]','9999999999')
@@ -108,4 +108,5 @@ await web.locator('#receipt h1').getByText('Ready for pickup').waitFor({timeout:
 console.log('Website pickup tracking passed')
 await b.close();process.exit()
 })().catch(e=>{console.error(e);process.exit(1)})
+
 

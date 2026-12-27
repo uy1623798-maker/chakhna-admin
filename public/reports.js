@@ -20,7 +20,7 @@ function reports(){
  const diff=n-last
  return '<section class="metric" style="--color:'+['#e6212c','#397df6','#9255ea','#0dac76'][i]+'">'+row('<span>'+icon(['indian-rupee','shopping-bag','receipt-text','trending-up'][i])+'</span>'+v,'','left')+'<strong>'+(i===1?n:money(n))+'</strong>'+badge(last?(diff>0?'+':'')+ratio(diff,Math.abs(last)):'No baseline',!last?'gray':diff>=0?'green':'red')+' <small>vs '+(period?'prior period':'yesterday')+'</small></section>'
  }).join('')
- return '<div class="reports">'+toolbar+'<div class="cards">'+cards+'</div>'+tabs(reportTabs,reportTabs[reportIndex],'showReport')+'<h2 class="printTitle">'+reportTabs[reportIndex]+'</h2>'+[salesReport,kitchenReport,menuReport,profitReport,stockReport,customerReport,staffReport,paymentsReport][reportIndex](m,prev,range,end)+'<p>Sales use completed orders by order date, after discounts and excluding refunds. Payments use transaction dates. Costs are estimates based on recorded recipes.</p></div>'
+ return '<div class="reports">'+toolbar+'<div class="cards">'+cards+'</div>'+liveTotals(m)+tabs(reportTabs,reportTabs[reportIndex],'showReport')+'<h2 class="printTitle">'+reportTabs[reportIndex]+'</h2>'+[salesReport,kitchenReport,menuReport,profitReport,stockReport,customerReport,staffReport,paymentsReport][reportIndex](m,prev,range,end)+'<p>Sales use completed orders by order date, after discounts and excluding refunds. Payments use transaction dates. Costs are estimates based on recorded recipes.</p></div>'
 }
 function salesReport(m,prev,range,end){
  const days=Array.from({length:range},(_,i)=>date(range-1-i))
@@ -142,8 +142,24 @@ setInterval(refreshOutlet,3000)
 setInterval(()=>document.querySelectorAll('[data-start]').forEach(el=>el.textContent=elapsed(+el.dataset.start)),1000)
 
 outletData('/data').then(r=>r.json()).then(data=>{
- if(location.hash==='#reports')page='Reports';if(data){d=data;syncStatus(true);render()}
+ if(location.hash==='#orders')page='Orders';if(location.hash==='#reports')page='Reports';if(data){d=data;syncStatus(true);render()}
  else{seed();save('Initialized empty outlet')}
-}).catch(()=>{$('article').textContent='Unable to load outlet. Check the local server and reload.'})
-window.addEventListener('hashchange',()=>{if(location.hash==='#reports'&&d)nav('Reports')})
+}).catch(()=>{$('#root').textContent='Unable to load outlet. Check the local server and reload.'})
+window.addEventListener('hashchange',()=>{if(d)nav({'#reports':'Reports','#orders':'Orders'}[location.hash]||'Overview')})
 
+if(!staticDemo){
+ const events=new EventSource('/events')
+ events.onmessage=async()=>{
+ if(busy||dialog.open){
+ const alertBox=document.querySelector('#incoming')
+ if(alertBox)alertBox.hidden=false
+ return
+ }
+ await refreshOutlet()
+ }
+ events.onopen=refreshOutlet
+ fetch('/links').then(r=>r.json()).then(links=>{
+ window.pickupLinks=links
+ if(page==='Orders'&&!dialog.open)render()
+ })
+}

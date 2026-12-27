@@ -13,3 +13,7 @@ Recipes, costs, sales and opening balances are illustrative. Payments and refund
 ## Public browser demo
 
 [Open Chakhna](https://uy1623798-maker.github.io/chakhna-admin/). Sample transactions are generated in the browser. Changes stay in that browser profile. No connection to the local outlet database.
+
+## React frontend
+
+Edit the React components in src/admin.jsx and src/pickup.jsx. Run `npm run build` to regenerate the browser bundles in public/. The admin uses the existing business logic and report and form templates alongside React. The customer page uses React state for checkout and tracking. The local admin is bound to loopback on 4317. Customer pickup is served separately on 4318 on private network interfaces.

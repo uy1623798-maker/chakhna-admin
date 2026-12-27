@@ -15,11 +15,6 @@ function batch(){
  }).join('')
  return matches?panel('Prepare together','<small>Check taste preferences before combining batches.</small>'+matches):''
 }
-function tickets(){
- return batch()+'<div class="tiles">'+(d.orders.filter(active).reverse().map(o=>panel('#'+o.id+' · '+o.time,
- '<b>'+customerLabel(o)+'</b><p>'+o.channel+' · '+safe(o.taste||'Regular')+'</p>'+o.items.map((x,j)=>row(btn((x.done||o.stage===3?'☑ ':'☐ ')+x.qty+' × '+safe(x.title||d.products[x.i].name),'finishLine('+o.id+','+j+')','plain'),badge(x.mode||'Pack','gray'),'line')).join('')+
- '<p>'+safe(o.notes)+'</p>'+usageView(o)+'<div class="tabs">'+next(o)+(role()==='Kitchen'?'':btn('Bill · '+money(o.total),'detail('+o.id+')')+paymentBadge(o)+(o.stage<3?btn('+ Item','amend('+o.id+')'):''))+'</div>',tick(o.stage))).join('')||'<p>No open tickets</p>')+'</div>'
-}
 function finishLine(id,j){
  const o=d.orders.find(x=>x.id===id)
  if(o.stage!==2)return alert('Tick individual dishes during preparation.')
