@@ -126,8 +126,11 @@ function postKitchenStock(orders){
  }
  return true
 }
-function kitchenStage(o,s){
- if(s===2)o.started=Date.now()
+function kitchenStage(o,s,lines=o.items){
+ if(s===2){
+  o.started=Date.now()
+  lines.forEach(x=>{if(!x.done)x.preparing=true})
+ }
  if(s===3&&o.started)o.minutes=Math.round((Date.now()-o.started)/60000)
  if(s===3)o.items.forEach(x=>x.done=true)
  o.stage=s

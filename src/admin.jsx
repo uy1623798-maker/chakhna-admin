@@ -59,7 +59,7 @@ function Ticket({order:o,matches}){
  {matches.map((g,i)=><div className="ticketMatch" key={i}>{g.exact?'Same order':g.title} · {g.rows.filter(r=>r.order!==o).map(({order:t})=>'#'+t.id+' '+(t.guest||d.customers[t.customer]?.name||'Walk-in')).join(', ')}</div>)}
  <b>{o.customer!=null&&cid(o.customer)+' · '}{o.guest||d.customers[o.customer]?.name||'Walk-in'}</b>
  <p>{o.channel} · {o.taste||'Regular'}</p>
- {o.items.map((x,j)=><div className="row line" key={j}><button className="plain" onClick={()=>finishLine(o.id,j)}>{x.done||o.stage===3?'☑ ':'☐ '}{x.qty} × {x.title||d.products[x.i].name}</button><span className="badge gray">{x.mode||'Pack'}</span></div>)}
+ {o.items.map((x,j)=><div className="row line" key={j}><button className="plain" onClick={()=>finishLine(o.id,j)}>{x.done||o.stage===3?'☑ ':'☐ '}{x.qty} × {x.title||d.products[x.i].name}</button>{o.stage===2&&<span className={'badge '+(x.done?'green':x.preparing?'orange':'gray')}>{x.done?'Ready':x.preparing?'Preparing':'Pending'}</span>}<span className="badge gray">{x.mode||'Pack'}</span></div>)}
  <p>{o.notes}</p><Template html={usageView(o)}/>
  <div className="tabs"><button className="primary" onClick={()=>transition(o.id,o.stage+1)}>{['Accept','Start preparing','Mark ready','Complete'][o.stage]}</button>
  {role()!=='Kitchen'&&<><button onClick={()=>detail(o.id)}>Bill · {money(o.total)}</button><Template html={paymentBadge(o)}/>{o.stage<3&&<button onClick={()=>amend(o.id)}>+ Item</button>}</>}</div></section>
