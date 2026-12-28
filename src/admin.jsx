@@ -17,7 +17,7 @@ function Sidebar(){
  function item(name,icon){
   return <button key={name} className={page===name?'selected':''} onClick={()=>nav(name)}><Icon name={icon}/>{name}{name==='Kitchen'&&count>0&&<b>{count}</b>}</button>
  }
- return <aside><strong className="brand"><span><Icon name="flame"/></span>Chakhna</strong>
+ return <aside><strong className="brand"><img className="outletLogo" src="chakhna.svg" alt="Chakhna"/></strong>
  {Object.entries(groups).map(([group,links])=>Object.keys(links).some(allowed)&&<React.Fragment key={group}>
   <h5>{group}</h5>{Object.entries(links).filter(([name])=>allowed(name)).map(([name,icon])=>item(name,icon))}
  </React.Fragment>)}
@@ -27,7 +27,7 @@ function Header(){
  const u=d.staff[actor]
  return <header><div className="row left">
  <button aria-label="Menu" className="mobile" onClick={()=>document.body.classList.toggle('open')}><Icon name="menu"/></button>
- <Icon name="store"/><b>{d.name} Outlet</b>{(staticDemo||d.demo)&&<span className="badge gray">{staticDemo?'Browser demo':'Demo'}</span>}</div>
+ <img className="outletLogo" src="chakhna.svg" alt="Chakhna"/><div className="row left outletName"><Icon name="store"/><b>{d.name} Outlet</b></div>{(staticDemo||d.demo)&&<span className="badge gray">{staticDemo?'Browser demo':'Demo'}</span>}</div>
  <div className="row left">{allowed('Reports')&&<button aria-label="Alerts" onClick={alerts} className="bell"><Icon name="bell"/>{low().length>0&&<em/>}</button>}
  <button className="profile" onClick={switchUser}><span className="avatar">{u.name.split(' ').map(s=>s[0]).join('').slice(0,2)}</span><span className="who">{u.name}<small>{u.role}</small></span><Icon name="chevron-down"/></button></div></header>
 }

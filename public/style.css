@@ -77,3 +77,10 @@ dialog:has(.register){padding:13px}
 .cartList summary{cursor:pointer;font-weight:600;font-size:13px;padding:12px 0;color:var(--red)}
 .register .products strong{top:8px;right:8px;bottom:auto;box-shadow:0 1px 5px #0003;font-size:14px}
 .register .products small{padding-right:8px}
+.brand .outletLogo{display:block;width:100%;height:auto}
+header .outletLogo{display:none}
+@media(max-width:1050px){
+ header .outletLogo{display:block;width:116px;padding:8px 10px;background:#151416;border-radius:9px}
+}
+@media(max-width:660px){header .outletName{display:none}}
+@media(max-width:400px){header .outletLogo{width:94px;padding:8px 6px}header .left{gap:6px}}
