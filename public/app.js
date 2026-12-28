@@ -20,7 +20,7 @@ const groups={'Workspace':{'Overview':'layout-dashboard','Orders':'shopping-bag'
 const role=()=>d.staff[actor].role,allowed=p=>role()==='Owner'||p==='Kitchen'||role()==='Cashier'&&['Orders','Customers'].includes(p)
 function nav(p){if(!allowed(p))return;history.replaceState(null,'',location.pathname+location.search+({Orders:'#orders',Reports:'#reports',Overview:'#overview'}[p]||''));page=p;period=0;filter='All';dialog.close();document.body.classList.remove('open');render();scrollTo(0,0)}
 const photo=i=>{
- const id=dishInfo.get(d.products[i].name)?.[0]
+ const id=dishInfo.get(d.products[i].menuName||d.products[i].name)?.[0]
  if(id==null)return '<span class="food">'+icon('utensils')+'</span>'
  return '<span class="food" style="background-image:url(food-'+Math.floor(id/9)+'.webp);background-position:'+id%3*50+'% '+Math.floor(id%9/3)*50+'%"></span>'
 }
@@ -176,37 +176,9 @@ function transition(id,s,disposition){
 }
 function startOrder(i){cart={};category='All';if(Number.isInteger(i))cart[i]=1;pos()}
 // Display metadata from the restaurant menu. POS products remain the billing source.
-const dishInfo=new Map(Object.entries({
- "Lemon Coriander Soup": [0,"Veg","Soups"],
- "Hot & Sour Veg Soup": [1,"Veg","Soups"],
- "Hot & Sour Chicken Soup": [2,"Non-Veg","Soups"],
- "Chilli Potato": [3,"Veg","Veg starters"],
- "Salt & Pepper Crispy Corn": [4,"Veg","Veg starters"],
- "Chilli Crispy Corn": [5,"Veg","Veg starters"],
- "Chilli Mushroom": [6,"Veg","Veg starters"],
- "Chilli Paneer": [7,"Veg","Veg starters"],
- "Chicken Popcorn": [8,"Non-Veg","Chicken starters (dry)"],
- "Garlic Chicken": [9,"Non-Veg","Chicken starters (dry)"],
- "Lemon Pepper Dry": [10,"Non-Veg","Chicken starters (dry)"],
- "Dragon Chicken": [11,"Non-Veg","Chicken starters (saucy)"],
- "Chicken Schezwan": [12,"Non-Veg","Chicken starters (saucy)"],
- "Chilli Chicken": [13,"Non-Veg","Chicken starters (saucy)"],
- "Chicken Lollipop": [14,"Non-Veg","Chicken starters (saucy)"],
- "Mushroom Tikka": [15,"Veg","Tandoori (veg)"],
- "Paneer Tikka": [16,"Veg","Tandoori (veg)"],
- "Chicken Tikka": [17,"Non-Veg","Tandoori (non-veg)"],
- "Tandoori Chicken": [18,"Non-Veg","Tandoori (non-veg)"],
- "Dragon Egg": [19,"Non-Veg","Egg"],
- "Veg Fried Rice": [20,"Veg","Chinese rice"],
- "Egg Fried Rice": [21,"Non-Veg","Chinese rice"],
- "Chicken Fried Rice": [22,"Non-Veg","Chinese rice"],
- "Schezwan Veg Fried Rice": [23,"Veg","Chinese rice"],
- "Schezwan Chicken Fried Rice": [24,"Non-Veg","Chinese rice"],
- "Veg Hakka Noodles": [25,"Veg","Noodles"],
- "Chicken Hakka Noodles": [26,"Non-Veg","Noodles"]
-}))
+const dishInfo=new Map(websiteMenu.map(([name,,diet,group],i)=>[name,[i,diet,group]]))
 function menuTags(p){
- const [,diet,group]=dishInfo.get(p.name)||[null,p.cat==='Veg'?'Veg':['Chicken','Egg'].includes(p.cat)?'Non-Veg':'',p.cat]
+ const [,diet,group]=dishInfo.get(p.menuName||p.name)||[null,p.cat==='Veg'?'Veg':['Chicken','Egg'].includes(p.cat)?'Non-Veg':'',p.cat]
  return [...new Set([diet,group,p.cat,group?.startsWith('Tandoori')?'Tandoori':''].filter(Boolean))]
 }
 const cats=()=>['All',...new Set(['Veg','Non-Veg',...d.products.flatMap(menuTags)])]
@@ -234,11 +206,20 @@ function pos(reset=false){
  const tabScroll=old?old.querySelector('.tabs').scrollLeft:0
  const cartScroll=old?old.querySelector('.cartList').scrollTop:0
  const items=basket(),count=sum(items,x=>x.qty)
- const products=d.products.map((p,i)=>{
-  const tags=menuTags(p)
+ const groups=new Map()
+ d.products.forEach((p,i)=>{
+  const key=p.menuName||i
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(i)
+ })
+ const products=[...groups.values()].map(indices=>{
+  const i=indices[0],p=d.products[i],tags=menuTags(p)
   if(category!=='All'&&!tags.includes(category))return ''
-  const left=available(p)
-  return '<div class="oakDish" data-index="'+i+'"><div class="plate">'+photo(i)+'</div><div><small class="'+(tags[0]==='Veg'?'veg':'')+'">'+safe(tags.slice(0,2).join(' · '))+'</small><h4>'+safe(p.name)+'</h4></div><div class="rate"><strong>'+money(p.price)+'</strong>'+dishStep(i)+'</div><span class="remaining">'+(isFinite(left)?left+' left':'Available')+'</span></div>'
+  const rates=indices.sort((a,b)=>d.products[a].price-d.products[b].price).map(j=>{
+   const item=d.products[j],left=available(item)
+   return '<div class="rate"><strong>'+money(item.price)+'</strong>'+dishStep(j)+'<span class="remaining">'+(isFinite(left)?left+' left':'Available')+'</span></div>'
+  }).join('')
+  return '<div class="oakDish" data-index="'+i+'"><div class="plate">'+photo(i)+'</div><div><small class="'+(tags[0]==='Veg'?'veg':'')+'">'+safe(tags.slice(0,2).join(' · '))+'</small><h4>'+safe(p.menuName||p.name)+'</h4></div><div style="display:grid;gap:5px">'+rates+'</div></div>'
  }).join('')
  const lines=items.map(x=>'<div class="cartItem"><div>'+safe(d.products[x.i].name)+'<br><b>'+money(x.price*x.qty)+'</b></div>'+dishStep(x.i)+'</div>').join('')
  modal('<small>Chakhna / New order</small>Our <em>menu.</em>',
@@ -293,7 +274,7 @@ function product(i){
  form('Product & recipe',field('name','Item',p.name,'text','required')+field('cat','Category',p.cat,'text','required')+field('price','Price',p.price,'number','required')+field('extra','Other costs per serving',p.extra||0,'number')+'<h3>Ingredients per plate</h3><small>Raw weights in grams, liquids in ml. Deducted when marked ready.</small>'+recipeFields(p)+'<strong id=calc></strong>',({name,cat,price,extra,...f})=>{
  if(!Object.values(f).some(q=>q>0))return alert('Add at least one ingredient per serving for automatic inventory.')
  if(!price)return alert('Enter price')
- d.products[i]={name,cat,price,extra,recipe:readRecipe(f),estimated:p.estimated&&readRecipe(f).every((q,j)=>q===(p.recipe[j]||0))};save(name+' recipe & price '+(p.price||0)+' → '+price)
+ d.products[i]={menuName:name===p.name?p.menuName:undefined,name,cat,price,extra,recipe:readRecipe(f),estimated:p.estimated&&readRecipe(f).every((q,j)=>q===(p.recipe[j]||0))};save(name+' recipe & price '+(p.price||0)+' → '+price)
  })
  ;($('form').oninput=()=>{let e=$('form').elements,c=cost({recipe:readRecipe(Object.fromEntries(new FormData($('form')))),extra:+e.extra.value});$('#calc').textContent='Cost '+money(c)+' · 50% margin price '+money(2*c)})()
 }

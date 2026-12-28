@@ -142,7 +142,7 @@ setInterval(refreshOutlet,3000)
 setInterval(()=>document.querySelectorAll('[data-start]').forEach(el=>el.textContent=elapsed(+el.dataset.start)),1000)
 
 outletData('/data').then(r=>r.json()).then(data=>{
- if(location.hash==='#orders')page='Orders';if(location.hash==='#reports')page='Reports';if(data){d=data;syncStatus(true);render()}
+ if(location.hash==='#orders')page='Orders';if(location.hash==='#reports')page='Reports';if(data){d=data;syncStatus(true);if(setPlateEstimates(d))save('Imported Kanpur menu and plate estimates');else render()}
  else{seed();save('Initialized empty outlet')}
 }).catch(()=>{$('#root').textContent='Unable to load outlet. Check the local server and reload.'})
 window.addEventListener('hashchange',()=>{if(d)nav({'#reports':'Reports','#orders':'Orders'}[location.hash]||'Overview')})
