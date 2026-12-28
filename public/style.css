@@ -84,3 +84,59 @@ header .outletLogo{display:none}
 }
 @media(max-width:660px){header .outletName{display:none}}
 @media(max-width:400px){header .outletLogo{width:94px;padding:8px 6px}header .left{gap:6px}}
+@media screen {
+dialog:has(.register){width:min(1340px,97vw);position:fixed;background:#faf5eb;color:#221918;padding:24px;overflow:hidden}
+dialog:has(.register) h2{font:900 46px/1 Inter,sans-serif;letter-spacing:-.05em;margin:0}
+dialog:has(.register) h2 em{font-style:normal;color:#c62c20}
+dialog:has(.register) h2 small,.oakDish small{text-transform:uppercase;color:#ab271b;letter-spacing:1px;font:800 11px Inter;display:block;margin-bottom:6px}
+.register{height:min(73dvh,780px);grid-template-columns:minmax(0,1fr) 310px;grid-template-rows:auto minmax(0,1fr);gap:10px 20px}
+.register>input{position:absolute;top:36px;right:82px;width:280px;border-radius:40px;border:1px solid #d5cbbc;padding:13px 20px}
+.register>.tabs{grid-column:1/-1;margin:0;padding:0 0 12px;border-bottom:1px solid #d7ccbe;gap:7px;max-height:15dvh;overflow:auto}
+.register>.tabs button,.dishAdd button{font-size:13px;border:1px solid #cebeac;background:transparent;border-radius:40px;padding:10px 15px;font-weight:750}
+.register>.tabs button:is(.selected,:hover),.dishAdd button{background:#34190d;color:#fff2cd;border-color:#34190d}
+.dishAdd button:hover{background:#92250d}
+.menuPane{padding:0 8px 14px 2px}
+.found{font-size:13px;margin:6px 0 16px;color:#635144}
+.oakChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}
+.oakDish:not([hidden]){display:grid;grid-template-columns:clamp(88px,8vw,124px) 1fr;align-items:center;gap:6px 14px;padding:17px;border-radius:18px;color:#311707;background:linear-gradient(115deg,#fff0c24d,#bf6c2112),url(oak.webp) center/720px auto;border:2px solid #875027;outline:1px solid #6a321d8a;outline-offset:-6px;box-shadow:inset 0 2px 3px #fff3bbbd,inset 0 -4px 6px #4920004a,0 4px 0 #78421f,0 9px 15px #42180033}
+.oakDish:nth-child(3n){background-position:20% 20%}
+.oakDish:nth-child(3n+1){background-position:70% 80%}
+.plate{grid-row:1/4;aspect-ratio:1;overflow:hidden;border-radius:50%;box-shadow:0 4px 8px #270e0470,0 0 0 2px #613718}
+.plate .food{width:100%;height:100%;display:grid;place-items:center;transform:scale(1.12);transition:transform .3s}
+.oakDish:hover .food{transform:scale(1.03)}
+.oakDish h4{font:bold 21px/1.08 Georgia,serif;margin:5px 0;overflow-wrap:anywhere}
+.oakDish small{color:#711a0b;font-size:10px}
+.oakDish .veg{color:#13401a}
+.remaining{font-size:11px;font-weight:650}
+.rate,.dishQty{display:flex;align-items:center;gap:10px}
+.rate strong{font-size:17px}
+.dishQty{background:#fff1e9;color:#ac2719;border:1px solid #efa592;gap:2px;border-radius:24px;font-weight:800}
+.dishQty button{background:transparent;width:34px;height:36px;padding:0;font-size:20px;border:none}
+.register .cartPane{background:#211a18;color:#fff8e9;padding:20px;border-radius:22px;align-self:start;max-height:100%}
+.cartPane h3{font-size:25px}
+.cartPane .cartList{flex:auto}
+.cartPane .cartItem{border-top:1px dashed #ffffff47}
+.cartPane .cartItem>div:first-child{flex:1;overflow-wrap:anywhere}
+.cartPane .cartItem .dishQty{flex:none}
+.cartList summary,.cartList p{color:#e7d7c9}
+.cartList .usage{color:#221918}
+.cartPane button.primary{background:#d53524;border-radius:40px;color:white}
+.cartPane button:disabled{opacity:.55;cursor:default}
+@media(max-width:1100px){.oakChoices{grid-template-columns:1fr}}
+@media(max-width:760px){
+ dialog:has(.register){padding:12px}
+ dialog:has(.register) h2{font-size:28px}
+ .register{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:7px;height:calc(94dvh - 86px);margin-top:10px}
+ .register>input{position:static;width:100%;padding:9px 15px}
+ .register>.tabs{flex-wrap:nowrap;padding-bottom:5px}
+ .register>.tabs button{padding:8px 12px}
+ .register .cartPane{max-height:28dvh;padding:11px 15px;gap:6px;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto minmax(0,1fr) auto}
+ .cartPane h3{font-size:16px}
+ .cartPane .cartList{grid-row:2;grid-column:1/-1}
+ .cartPane button.primary{grid-column:1/-1;padding:9px}
+ .oakDish:not([hidden]){grid-template-columns:22vw minmax(0,1fr);gap:3px 11px;padding:13px}
+ .oakDish h4{font-size:18px}
+ .rate{gap:6px;flex-wrap:wrap}
+ .found{font-size:11px;margin:3px 0 10px}
+}
+}

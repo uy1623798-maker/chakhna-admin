@@ -19,7 +19,11 @@ async function save(action){
 const groups={'Workspace':{'Overview':'layout-dashboard','Orders':'shopping-bag','Kitchen':'chef-hat','Customers':'users'},'Management':{'Menu & pricing':'utensils','Inventory':'boxes','Suppliers':'truck','Expenses':'wallet','Staff':'contact'},'Insights':{'Reports':'chart-no-axes-combined','Marketing':'megaphone'}}
 const role=()=>d.staff[actor].role,allowed=p=>role()==='Owner'||p==='Kitchen'||role()==='Cashier'&&['Orders','Customers'].includes(p)
 function nav(p){if(!allowed(p))return;history.replaceState(null,'',location.pathname+location.search+({Orders:'#orders',Reports:'#reports',Overview:'#overview'}[p]||''));page=p;period=0;filter='All';dialog.close();document.body.classList.remove('open');render();scrollTo(0,0)}
-const photo=i=>{let [f,x,y]=[[1,1,1],[1,1,2],[2,1,1],[0,0,1],[1,2,1],[2,0,1],[0,1,2],[1,2,0],[2,2,0]][i]||[0,2,1];return '<span class="food" style="background-image:url(food-'+f+'.webp);background-position:'+x*50+'% '+y*50+'%"></span>'}
+const photo=i=>{
+ const id=dishInfo.get(d.products[i].name)?.[0]
+ if(id==null)return '<span class="food">'+icon('utensils')+'</span>'
+ return '<span class="food" style="background-image:url(food-'+Math.floor(id/9)+'.webp);background-position:'+id%3*50+'% '+Math.floor(id%9/3)*50+'%"></span>'
+}
 const row=(a,b='',c='')=>'<div class="row '+c+'">'+a+b+'</div>',panel=(t,body,action='')=>'<section>'+row('<h3>'+t+'</h3>',action,'head')+body+'</section>',badge=(t,c='')=>'<span class="badge '+c+'">'+safe(t)+'</span>',grid=(a,b)=>'<div class="grid">'+a+b+'</div>'
 const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p>No records yet</p>')+'</div>'
 const low=()=>d.stock.filter(s=>s.qty<=s.min||s.expiry&&s.expiry<=date(-3))
@@ -171,32 +175,83 @@ function transition(id,s,disposition){
  kitchenStage(o,s);save(stages[s]+' #'+id)
 }
 function startOrder(i){cart={};category='All';if(Number.isInteger(i))cart[i]=1;pos()}
-const cats=()=>['All',...new Set(d.products.map(p=>p.cat))]
-function setCategory(i){category=cats()[i];pos()}
+// Display metadata from the restaurant menu. POS products remain the billing source.
+const dishInfo=new Map(Object.entries({
+ "Lemon Coriander Soup": [0,"Veg","Soups"],
+ "Hot & Sour Veg Soup": [1,"Veg","Soups"],
+ "Hot & Sour Chicken Soup": [2,"Non-Veg","Soups"],
+ "Chilli Potato": [3,"Veg","Veg starters"],
+ "Salt & Pepper Crispy Corn": [4,"Veg","Veg starters"],
+ "Chilli Crispy Corn": [5,"Veg","Veg starters"],
+ "Chilli Mushroom": [6,"Veg","Veg starters"],
+ "Chilli Paneer": [7,"Veg","Veg starters"],
+ "Chicken Popcorn": [8,"Non-Veg","Chicken starters (dry)"],
+ "Garlic Chicken": [9,"Non-Veg","Chicken starters (dry)"],
+ "Lemon Pepper Dry": [10,"Non-Veg","Chicken starters (dry)"],
+ "Dragon Chicken": [11,"Non-Veg","Chicken starters (saucy)"],
+ "Chicken Schezwan": [12,"Non-Veg","Chicken starters (saucy)"],
+ "Chilli Chicken": [13,"Non-Veg","Chicken starters (saucy)"],
+ "Chicken Lollipop": [14,"Non-Veg","Chicken starters (saucy)"],
+ "Mushroom Tikka": [15,"Veg","Tandoori (veg)"],
+ "Paneer Tikka": [16,"Veg","Tandoori (veg)"],
+ "Chicken Tikka": [17,"Non-Veg","Tandoori (non-veg)"],
+ "Tandoori Chicken": [18,"Non-Veg","Tandoori (non-veg)"],
+ "Dragon Egg": [19,"Non-Veg","Egg"],
+ "Veg Fried Rice": [20,"Veg","Chinese rice"],
+ "Egg Fried Rice": [21,"Non-Veg","Chinese rice"],
+ "Chicken Fried Rice": [22,"Non-Veg","Chinese rice"],
+ "Schezwan Veg Fried Rice": [23,"Veg","Chinese rice"],
+ "Schezwan Chicken Fried Rice": [24,"Non-Veg","Chinese rice"],
+ "Veg Hakka Noodles": [25,"Veg","Noodles"],
+ "Chicken Hakka Noodles": [26,"Non-Veg","Noodles"]
+}))
+function menuTags(p){
+ const [,diet,group]=dishInfo.get(p.name)||[null,p.cat==='Veg'?'Veg':['Chicken','Egg'].includes(p.cat)?'Non-Veg':'',p.cat]
+ return [...new Set([diet,group,p.cat,group?.startsWith('Tandoori')?'Tandoori':''].filter(Boolean))]
+}
+const cats=()=>['All',...new Set(['Veg','Non-Veg',...d.products.flatMap(menuTags)])]
+function setCategory(i){category=cats()[i];pos(true)}
 function add(i,n){cart[i]=(cart[i]||0)+n;if(!cart[i])delete cart[i];pos()}
 function basket(){return Object.keys(cart).map(i=>({i:+i,qty:cart[i],price:d.products[i].price,recipe:d.products[i].recipe,cost:cost(d.products[i])}))}
 const subtotal=()=>sum(basket(),x=>x.price*x.qty)
 function filterMenu(value){
- dialog.querySelectorAll('.products button').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(value.trim().toLowerCase()))
- dialog.querySelector('.emptyMenu').hidden=!!dialog.querySelector('.products button:not([hidden])')
+ let count=0
+ dialog.querySelectorAll('.oakDish').forEach(card=>{
+  card.hidden=!d.products[card.dataset.index].name.toLowerCase().includes(value.trim().toLowerCase())
+  if(!card.hidden)count++
+ })
+ dialog.querySelector('.found').textContent=count?count+(count===1?' dish':' dishes')+' · '+category+' · AI food illustrations':'No matches. Try another dish or category.'
 }
-function pos(){
- const old=dialog.open&&dialog.querySelector('.menuPane')
- const query=old?old.querySelector('input').value:'',scroll=old?old.scrollTop:0
- const items=basket()
+function dishStep(i){
+ const name=safe(d.products[i].name)
+ const control=(n,label,text)=>'<button type="button" aria-label="'+label+' '+name+'" onclick="add('+i+','+n+')">'+text+'</button>'
+ return cart[i]?'<div class="dishQty">'+control(-1,'Remove one','−')+cart[i]+control(1,'Add one','+')+'</div>':'<div class="dishAdd">'+control(1,'Add','Add +')+'</div>'
+}
+function pos(reset=false){
+ const old=dialog.open&&dialog.querySelector('.register')
+ const query=old&&!reset?old.querySelector('input').value:''
+ const scroll=old&&!reset?old.querySelector('.menuPane').scrollTop:0
+ const tabScroll=old?old.querySelector('.tabs').scrollLeft:0
+ const cartScroll=old?old.querySelector('.cartList').scrollTop:0
+ const items=basket(),count=sum(items,x=>x.qty)
  const products=d.products.map((p,i)=>{
-  if(category!=='All'&&p.cat!==category)return ''
+  const tags=menuTags(p)
+  if(category!=='All'&&!tags.includes(category))return ''
   const left=available(p)
-  return btn(photo(i)+'<b>'+safe(p.name)+'</b><small>'+money(p.price)+' · '+(isFinite(left)?left+' left':'Available')+'</small><strong>'+(cart[i]||'+')+'</strong>','add('+i+',1)')
+  return '<div class="oakDish" data-index="'+i+'"><div class="plate">'+photo(i)+'</div><div><small class="'+(tags[0]==='Veg'?'veg':'')+'">'+safe(tags.slice(0,2).join(' · '))+'</small><h4>'+safe(p.name)+'</h4></div><div class="rate"><strong>'+money(p.price)+'</strong>'+dishStep(i)+'</div><span class="remaining">'+(isFinite(left)?left+' left':'Available')+'</span></div>'
  }).join('')
- const lines=items.map(x=>'<div class="cartItem">'+photo(x.i)+'<div><b>'+safe(d.products[x.i].name)+'</b><div class="stepper">'+btn('−','add('+x.i+',-1)')+x.qty+btn('+','add('+x.i+',1)')+'</div></div><b>'+money(x.price*x.qty)+'</b></div>').join('')
- modal('New order','<div class="register"><div class="menuPane"><input aria-label="Search dishes" placeholder="Search dishes" oninput="filterMenu(this.value)">'+tabs(cats(),category,'setCategory')+'<div class="products">'+products+'</div><p class="emptyMenu" hidden>No dishes found</p></div>'+
- '<div class="cartPane"><h3>'+icon('shopping-cart')+' Current order · '+sum(items,x=>x.qty)+'</h3><div class="cartList">'+(lines?lines+'<details><summary>Ingredients · '+(shortage(items).length?'Low stock':'Stock check')+'</summary>'+usageView({items,stage:0})+'</details>':'<p>Select a dish to start your order.</p>')+'</div>'+
- (lines?btn('Checkout · '+money(subtotal()),'checkout()','primary'):'')+'</div></div>')
- const pane=dialog.querySelector('.menuPane')
- pane.querySelector('input').value=query
+ const lines=items.map(x=>'<div class="cartItem"><div>'+safe(d.products[x.i].name)+'<br><b>'+money(x.price*x.qty)+'</b></div>'+dishStep(x.i)+'</div>').join('')
+ modal('<small>Chakhna / New order</small>Our <em>menu.</em>',
+ '<div class="register"><input type="search" aria-label="Search dishes" placeholder="Search for a dish" oninput="filterMenu(this.value)">'+tabs(cats(),category,'setCategory')+
+ '<div class="menuPane"><p class="found" aria-live="polite"></p><div class="oakChoices">'+products+'</div></div>'+
+ '<div class="cartPane"><h3>Your order</h3><div class="cartList">'+(lines?lines+'<details><summary>Ingredients · '+(shortage(items).length?'Low stock':'Stock check')+'</summary>'+usageView({items,stage:0})+'</details>':'<p>Add dishes to start your order.</p>')+'</div>'+
+ '<b aria-live="polite">'+count+(count===1?' item':' items')+' · '+money(subtotal())+'</b><button class="primary" '+(count?'':'disabled')+' onclick="checkout()">Review order'+(count?' · '+money(subtotal()):'')+' →</button></div></div>')
+ const root=dialog.querySelector('.register')
+ root.querySelector('input').value=query
  filterMenu(query)
- pane.scrollTop=scroll
+ root.querySelector('.tabs').scrollLeft=tabScroll
+ root.querySelector('.menuPane').scrollTop=scroll
+ root.querySelector('.cartList').scrollTop=cartScroll
 }
 const channels=['Counter','Phone','WhatsApp','Website']
 const mobile=phone=>field('phone','Mobile for loyalty (optional)',phone,'tel','pattern="[0-9]{10}"')
