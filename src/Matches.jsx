@@ -39,6 +39,7 @@ export function MatchBoard({groups}){
   <h3>Matching orders</h3>
   {groups.map(({exact,rows,title},index)=>{
    const plates=rows.reduce((n,r)=>n+(exact?r.dishes.reduce((v,x)=>v+x.qty,0):r.dish.qty),0)
+   const preparing=rows.every(({order})=>order.stage===2)
    return <div className="matchGroup" key={index}>
     <div className="matchHeading"><span className={'badge '+(exact?'red':'purple')}>{exact?'Same order':'Shared dish'}</span>
      <b>{title}</b><strong>{rows.length} orders · {plates} plates</strong></div>
@@ -51,6 +52,11 @@ export function MatchBoard({groups}){
      </button>
     })}</div>
     {rows.some(({order})=>order.notes||order.taste)&&<small>Check each ticket’s taste and instructions before cooking together.</small>}
+    {exact&&page==='Kitchen'&&<div className="tabs">
+     <button className="primary" onClick={()=>advanceGroup(rows,preparing?3:2)}>
+      {preparing?'Mark all ready':'Start preparing all'} · {rows.length} orders
+     </button>
+    </div>}
    </div>
   })}
  </section>

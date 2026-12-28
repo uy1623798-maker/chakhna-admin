@@ -99,6 +99,49 @@ function usageView(o){
  recipeUsage(o.items).map(({stock,qty})=>row(safe(stock.name),!used&&qty>stock.qty?badge('Need '+portion(stock,qty),'red'):portion(stock,qty))).join('')+
  (missing.length?'<p>Recipe missing · '+safe(missing.join(', '))+'</p>':'')+'</div>'
 }
+function postKitchenStock(orders){
+ const pending=orders.filter(o=>!o.stockAt&&o.stage!==4)
+ for(const o of pending){
+  const missing=missingRecipe(o.items)
+  if(missing.length){
+   if(missingRecipe(o.items.map(x=>d.products[x.i])).length)return alert('Set a recipe in Menu & pricing for '+missing.join(', ')+', then retry.')
+   for(const x of o.items)if(!x.recipe.some(q=>q>0)){
+    x.recipe=d.products[x.i].recipe.slice()
+    x.cost=cost(d.products[x.i])
+   }
+  }
+ }
+ const issues=shortage(pending.flatMap(o=>o.items))
+ if(issues.length)return alert('Insufficient stock. '+issues.join(', '))
+ for(const o of pending){
+  const id=o.id
+  const dishes=o.items.map(x=>x.qty+' × '+d.products[x.i].name).join(', ')
+  o.stockAt=date()+' '+time()
+  o.stockCosts={}
+  for(const {i,stock,qty} of recipeUsage(o.items)){
+   o.stockCosts[i]=stock.cost
+   move(i,-qty,'Kitchen #'+id+' · '+dishes)
+   Object.assign(d.moves[0],{orderId:id,time:time()})
+  }
+ }
+ return true
+}
+function kitchenStage(o,s){
+ if(s===2)o.started=Date.now()
+ if(s===3&&o.started)o.minutes=Math.round((Date.now()-o.started)/60000)
+ if(s===3)o.items.forEach(x=>x.done=true)
+ o.stage=s
+}
+function advanceGroup(rows,s){
+ if(busy||page!=='Kitchen'||![2,3].includes(s))return
+ const orders=rows.map(r=>r.order)
+ if(orders.some(o=>!d.orders.includes(o)||o.stage>=3||o.items.some(x=>x.done)))return
+ const pending=orders.filter(o=>o.stage<s)
+ if(!pending.length)return
+ if(s===3&&(pending.some(o=>o.stage!==2)||!postKitchenStock(pending)))return
+ pending.forEach(o=>kitchenStage(o,s))
+ save(stages[s]+' '+pending.map(o=>'#'+o.id).join(', '))
+}
 function transition(id,s,disposition){
  const o=d.orders.find(x=>x.id===id)
  if(busy||!o||!(s<=4&&o.stage===s-1||s===5&&active(o)||s===6&&o.stage===4))return
@@ -119,29 +162,10 @@ function transition(id,s,disposition){
  }
  // Earlier tickets have no stockAt marker and used to post on completion.
  if((s===3||s===4)&&!used){
-  const missing=missingRecipe(o.items)
-  if(missing.length){
-   if(missingRecipe(o.items.map(x=>d.products[x.i])).length)return alert('Set a recipe in Menu & pricing for '+missing.join(', ')+', then retry.')
-   for(const x of o.items)if(!x.recipe.some(q=>q>0)){
-    x.recipe=d.products[x.i].recipe.slice()
-    x.cost=cost(d.products[x.i])
-   }
-  }
-  const issues=shortage(o.items)
-  if(issues.length)return alert('Insufficient stock. '+issues.join(', '))
-  const dishes=o.items.map(x=>x.qty+' × '+d.products[x.i].name).join(', ')
-  o.stockAt=date()+' '+time()
-  o.stockCosts={}
-  for(const {i,stock,qty} of recipeUsage(o.items)){
-   o.stockCosts[i]=stock.cost
-   move(i,-qty,'Kitchen #'+id+' · '+dishes)
-   Object.assign(d.moves[0],{orderId:id,time:time()})
-  }
+  if(!postKitchenStock([o]))return
  }
  if(s>=5)o.payments.push(...o.payments.map(p=>({...p,amount:-p.amount,date:date()})))
- if(s===2)o.started=Date.now()
- if(s===3&&o.started)o.minutes=Math.round((Date.now()-o.started)/60000)
- if(s===3)o.items.forEach(x=>x.done=true);o.stage=s;save(stages[s]+' #'+id)
+ kitchenStage(o,s);save(stages[s]+' #'+id)
 }
 function startOrder(){cart={};category='All';pos()}
 const cats=()=>['All',...new Set(d.products.map(p=>p.cat))]
@@ -199,7 +223,7 @@ function product(i){
 function addDemoInventory(){
  if(d.stock.some(s=>s.qty>0))return alert('Stock already entered. Demo stock can only be added to an empty inventory.')
  d.stock.forEach((s,i)=>{const q=Math.max(s.min*2,s.unit==='pcs'?20:1);move(i,q,'Demo opening stock');s.demoStock=true})
- save('Added demo inventory')
+ return save('Added demo inventory')
 }
 function inventory(){
  const used=d.moves.filter(m=>m.orderId&&m.date===date()&&m.q<0)
@@ -260,6 +284,7 @@ if (staticDemo && new URLSearchParams(location.search).get('demo') === 'three-ma
   for (let attempt=0; attempt<100 && (typeof d==='undefined' || !d || busy); attempt++) await new Promise(resolve=>setTimeout(resolve,50))
   if (!d || busy) return
   const target = location.hash === '#kitchen' ? 'Kitchen' : 'Orders'
+  const demoStock = new URLSearchParams(location.search).get('stock') === 'demo'
   history.replaceState(null, '', location.pathname + location.hash)
   const batch = 'three-matches-v1'
   if (!d.orders.some(order => order.demoBatch === batch)) {
@@ -277,6 +302,8 @@ if (staticDemo && new URLSearchParams(location.search).get('demo') === 'three-ma
    }
    await save('Added 3 matching test orders')
   }
+  if (demoStock && d.stock.every(s=>s.qty===0) && !d.moves.length &&
+      d.orders.every(o=>o.demoBatch===batch)) await addDemoInventory()
   nav(target)
  })
 }
