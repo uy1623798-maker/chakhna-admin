@@ -59,7 +59,7 @@ function Ticket({order:o,matches}){
  {matches.map((g,i)=><div className="ticketMatch" key={i}>{g.exact?'Same order':g.title} · {g.rows.filter(r=>r.order!==o).map(({order:t})=>'#'+t.id+' '+(t.guest||d.customers[t.customer]?.name||'Walk-in')).join(', ')}</div>)}
  <b>{o.customer!=null&&cid(o.customer)+' · '}{o.guest||d.customers[o.customer]?.name||'Walk-in'}</b>
  <p>{o.channel} · {o.taste||'Regular'}</p>
- {o.items.map((x,j)=><div className="row line" key={j}><button className="plain" onClick={()=>finishLine(o.id,j)}>{x.done||o.stage===3?'☑ ':'☐ '}{x.qty} × {x.title||d.products[x.i].name}</button>{o.stage===2&&<span className={'badge '+(x.done?'green':x.preparing?'orange':'gray')}>{x.done?'Ready':x.preparing?'Preparing':'Pending'}</span>}<span className="badge gray">{x.mode||'Pack'}</span></div>)}
+ {o.items.map((x,j)=><div className="row line" key={j}><Template html={photo(x.i)}/><button className="plain" onClick={()=>finishLine(o.id,j)}>{x.done||o.stage===3?'☑ ':'☐ '}{x.qty} × {x.title||d.products[x.i].name}</button>{o.stage===2&&<span className={'badge '+(x.done?'green':x.preparing?'orange':'gray')}>{x.done?'Ready':x.preparing?'Preparing':'Pending'}</span>}<span className="badge gray">{x.mode||'Pack'}</span></div>)}
  <p>{o.notes}</p><Template html={usageView(o)}/>
  <div className="tabs"><button className="primary" onClick={()=>transition(o.id,o.stage+1)}>{['Accept','Start preparing','Mark ready','Complete'][o.stage]}</button>
  {role()!=='Kitchen'&&<><button onClick={()=>detail(o.id)}>Bill · {money(o.total)}</button><Template html={paymentBadge(o)}/>{o.stage<3&&<button onClick={()=>amend(o.id)}>+ Item</button>}</>}</div></section>
@@ -77,10 +77,20 @@ function Orders({kitchenOnly}){
  <div className="tabs">{filters.map(v=><button key={v} className={v===status?'selected':''} onClick={()=>setStatus(v)}>{v}</button>)}</div>
  <Template html={orderTable(history)}/></section></>}</>
 }
+function QuickMenu(){
+ const scroll=direction=>document.querySelector('.dishRail').scrollBy({left:direction*420,behavior:'smooth'})
+ return <div className="quickMenu">
+ <div className="row"><h3>Quick order</h3><div className="row left">
+ <button className="link" onClick={()=>startOrder()}>Full menu <Icon name="arrow-right"/></button>
+ {[-1,1].map(n=><button key={n} aria-label={n<0?'Previous dishes':'More dishes'} onClick={()=>scroll(n)}><Icon name={n<0?'chevron-left':'chevron-right'}/></button>)}</div></div>
+ <div className="dishRail">{d.products.map((p,i)=><button key={i} onClick={()=>startOrder(i)}>
+ <Template html={photo(i)}/><span><b>{p.name}</b><strong>{money(p.price)}</strong></span><Icon name="plus"/>
+ </button>)}</div></div>
+}
 function Dashboard(){
  const m=metrics(),prev=metrics(1)
  const chart=overviewChart(m,prev)
- const colors=['#ed3039','#397df6','#9255ea','#0dac76']
+ const colors=['#de1727','#242426','#de1727','#242426']
  const names=[period?'Total sales':'Today’s sales','Total orders','Avg. order value','Est. net profit']
  return <><div className="cards">{m.values.map((v,i)=>{
  const old=prev.values[i],pct=old?(v-old)/Math.abs(old)*100:0
@@ -105,7 +115,8 @@ function Admin(){
  return <><Sidebar/><main><Header/>{!staticDemo&&<Connection/>}<article>
  <div className="row title"><h1>{page==='Overview'?'Business Overview':page}</h1><div className="row left">
  {['Overview','Reports','Expenses'].includes(page)&&<label className="period"><Icon name="calendar-days"/><select value={period} onChange={e=>{period=+e.target.value;render()}}>{['Today','Yesterday','Last 7 days','Last 30 days'].map((s,i)=><option key={i} value={i}>{s}</option>)}</select></label>}
- {['Overview','Orders'].includes(page)&&<button className="primary" onClick={startOrder}><Icon name="plus"/>New Order</button>}</div></div>
+ {['Overview','Orders'].includes(page)&&<button className="primary" onClick={startOrder}><Icon name="shopping-cart"/>New Order</button>}</div></div>
+ {['Overview','Orders'].includes(page)&&<QuickMenu/>}
  {page==='Overview'?<Dashboard/>:page==='Orders'||page==='Kitchen'?<Orders key={page} kitchenOnly={page==='Kitchen'}/>:<Template key={page} html={screens[page]()}/>}
  </article></main></>
 }

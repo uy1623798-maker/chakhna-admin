@@ -13,3 +13,67 @@
 [hidden]{display:none!important}.tiles .plain{white-space:normal;text-align:left}.tiles .head,.tiles .line,.head:has(button+button){flex-wrap:wrap}.tiles .tabs{align-items:center}.tiles .badge.orange{background:#ffef9c;color:#694500}#matches{display:grid;gap:4px}#matches button{white-space:normal}dialog form h3#total{position:sticky;bottom:0;background:white;padding:10px 0}
 .liveTotals{padding:16px 20px}.totalsList{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin:16px 0}.totalsList strong{display:block;font-size:21px;margin-top:5px}.liveTotals>.row{flex-wrap:wrap}.liveTotals>small{line-height:1.6}
 .matchBoard{border-left:4px solid var(--red)}.matchGroup{border-top:1px solid var(--border);margin-top:14px;padding-top:14px}.matchHeading,.matchList{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.matchHeading strong{margin-left:auto;font-size:13px}.matchList{margin:12px 0;align-items:stretch}.matchList button{display:grid;text-align:left;justify-content:start;gap:5px;white-space:normal;overflow-wrap:anywhere;max-width:100%;background:#fafafa}.matchList button span{color:#944b05;font-size:12px}.ticketMatch{background:#fff0f1;color:#b71421;font-size:12px;padding:9px;border-radius:7px;margin-bottom:10px;overflow-wrap:anywhere}.orderTicket:focus{outline:2px solid var(--red);outline-offset:2px}
+
+/* Counter and kitchen */
+@media screen {
+body{--red:#dc1626;--border:#e8e5e4;--muted:#6d6868;background:#f7f6f5;color:#191719}
+aside{background:#151416;border:none;color:white}
+aside button{background:transparent;color:#ccc9cb;font-weight:500}
+aside button:hover{background:#302d30;color:white}
+aside button.selected,button.primary,.menuPane .selected{background:var(--red);color:white;border-color:transparent}
+aside footer{border-color:#383639}
+aside h5{color:#a09ba0}
+.brand{font-style:italic;font-size:28px}
+.brand span{transform:rotate(-7deg)}
+button.primary:hover{background:#b00e1a;color:white}
+button:focus-visible{outline:3px solid #f87f86;outline-offset:2px}
+h1,h3{letter-spacing:-.035em}
+.title{margin-bottom:18px}
+.quickMenu{margin-bottom:22px}
+.quickMenu h3,.cartPane h3{margin:0;font-size:18px}
+.quickMenu .left button:not(.link){padding:5px;border-radius:50%}
+.dishRail{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 56px)/5);gap:14px;overflow:auto;scrollbar-width:none;scroll-snap-type:x proximity;padding:12px 0 2px}
+.dishRail button,.register .products button{display:flex;position:relative;align-items:stretch;flex-direction:column;justify-content:start;overflow:hidden;padding:0;gap:0;text-align:left;border-radius:16px;scroll-snap-align:start;white-space:normal;background:white;color:#171516}
+.dishRail button:hover,.register .products button:hover{border-color:var(--red);box-shadow:0 2px 6px #7c161310}
+.dishRail .food,.register .products .food{width:100%;height:auto;aspect-ratio:1.65;border-radius:0}
+.dishRail button>span:last-of-type{padding:12px 42px 12px 13px;display:grid;gap:6px;font-size:14px;flex:1}
+.dishRail strong,.register .products small{color:var(--red);font-weight:700;align-self:end}
+.dishRail button>svg,.products strong{position:absolute;bottom:12px;right:10px;background:var(--red);color:white;border-radius:50%;width:27px;height:27px;padding:5px;text-align:center}
+.orderTicket .line{justify-content:flex-start;flex-wrap:wrap;gap:7px}
+.orderTicket .line .plain{text-align:left;white-space:normal;flex:1}
+.orderTicket .food{width:36px;height:36px}
+dialog:has(.register){width:min(1080px,96vw);padding:22px;max-height:96dvh}
+dialog::backdrop{background:#100d10a6;backdrop-filter:blur(4px)}
+.register{display:grid;grid-template-columns:minmax(0,1fr) 34%;height:min(72dvh,710px);gap:18px;margin-top:16px}
+.menuPane,.cartList{overflow:auto;min-width:0;padding-right:6px}
+.menuPane input{width:100%;background:#f7f6f5}
+.register .products{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}
+.register .products button[hidden]{display:none}
+.register .products b{padding:11px 10px 6px;font-size:14px;flex:1}
+.register .products small{align-self:start;padding:0 40px 12px 10px;margin:0}
+.cartPane{display:flex;flex-direction:column;min-height:0;background:#f7f6f5;border-radius:16px;padding:16px;gap:14px}
+.cartPane h3,.stepper,.cartItem{display:flex;align-items:center;gap:10px}
+.cartPane h3 svg{color:var(--red)}
+.cartList{flex:1}
+.cartItem{padding:13px 0;border-top:1px solid var(--border);font-size:13px}
+.cartItem>div{flex:1}
+.stepper{margin-top:7px}
+.stepper button{padding:2px 8px;font-size:16px}
+.cartPane .primary{padding:14px;width:100%}
+@media(max-width:1300px){.dishRail{grid-auto-columns:calc((100% - 42px)/4)}}
+@media(max-width:850px){.dishRail{grid-auto-columns:175px}}
+@media(max-width:700px){
+dialog:has(.register){padding:13px}
+.register{grid-template-columns:100%;grid-template-rows:1fr auto;height:76dvh;gap:8px}
+.cartPane{max-height:32dvh;padding:10px;gap:6px}
+.cartPane h3{font-size:15px}
+.cartPane p{margin:0}
+.register .products{grid-template-columns:repeat(2,minmax(0,1fr))}
+.menuPane .tabs{flex-wrap:nowrap;overflow:auto;margin:8px 0}
+.cartPane .primary{padding:10px}
+}
+}
+.food{background-size:300% 300%}
+.cartList summary{cursor:pointer;font-weight:600;font-size:13px;padding:12px 0;color:var(--red)}
+.register .products strong{top:8px;right:8px;bottom:auto;box-shadow:0 1px 5px #0003;font-size:14px}
+.register .products small{padding-right:8px}

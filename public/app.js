@@ -19,7 +19,7 @@ async function save(action){
 const groups={'Workspace':{'Overview':'layout-dashboard','Orders':'shopping-bag','Kitchen':'chef-hat','Customers':'users'},'Management':{'Menu & pricing':'utensils','Inventory':'boxes','Suppliers':'truck','Expenses':'wallet','Staff':'contact'},'Insights':{'Reports':'chart-no-axes-combined','Marketing':'megaphone'}}
 const role=()=>d.staff[actor].role,allowed=p=>role()==='Owner'||p==='Kitchen'||role()==='Cashier'&&['Orders','Customers'].includes(p)
 function nav(p){if(!allowed(p))return;history.replaceState(null,'',location.pathname+location.search+({Orders:'#orders',Reports:'#reports',Overview:'#overview'}[p]||''));page=p;period=0;filter='All';dialog.close();document.body.classList.remove('open');render();scrollTo(0,0)}
-const photo=i=>{let [f,x,y]=[[1,0,1],[1,4,1],[2,2,0],[0,0,1],[2,0,0],[2,3,1],[1,2,1],[1,3,0],[2,2,2]][i]||[0,2,1];return '<span class="food" style="background-image:url(food-'+f+'.webp);background-position:'+x*25+'% '+y*50+'%"></span>'}
+const photo=i=>{let [f,x,y]=[[1,1,1],[1,1,2],[2,1,1],[0,0,1],[1,2,1],[2,0,1],[0,1,2],[1,2,0],[2,2,0]][i]||[0,2,1];return '<span class="food" style="background-image:url(food-'+f+'.webp);background-position:'+x*50+'% '+y*50+'%"></span>'}
 const row=(a,b='',c='')=>'<div class="row '+c+'">'+a+b+'</div>',panel=(t,body,action='')=>'<section>'+row('<h3>'+t+'</h3>',action,'head')+body+'</section>',badge=(t,c='')=>'<span class="badge '+c+'">'+safe(t)+'</span>',grid=(a,b)=>'<div class="grid">'+a+b+'</div>'
 const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p>No records yet</p>')+'</div>'
 const low=()=>d.stock.filter(s=>s.qty<=s.min||s.expiry&&s.expiry<=date(-3))
@@ -170,14 +170,33 @@ function transition(id,s,disposition){
  if(s>=5)o.payments.push(...o.payments.map(p=>({...p,amount:-p.amount,date:date()})))
  kitchenStage(o,s);save(stages[s]+' #'+id)
 }
-function startOrder(){cart={};category='All';pos()}
+function startOrder(i){cart={};category='All';if(Number.isInteger(i))cart[i]=1;pos()}
 const cats=()=>['All',...new Set(d.products.map(p=>p.cat))]
 function setCategory(i){category=cats()[i];pos()}
 function add(i,n){cart[i]=(cart[i]||0)+n;if(!cart[i])delete cart[i];pos()}
 function basket(){return Object.keys(cart).map(i=>({i:+i,qty:cart[i],price:d.products[i].price,recipe:d.products[i].recipe,cost:cost(d.products[i])}))}
 const subtotal=()=>sum(basket(),x=>x.price*x.qty)
+function filterMenu(value){
+ dialog.querySelectorAll('.products button').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(value.trim().toLowerCase()))
+ dialog.querySelector('.emptyMenu').hidden=!!dialog.querySelector('.products button:not([hidden])')
+}
 function pos(){
- modal('New order','<input placeholder="Search dishes" oninput="document.querySelectorAll(&quot;.products button&quot;).forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(this.value.toLowerCase()))">'+tabs(cats(),category,'setCategory')+'<div class="products">'+d.products.map((p,i)=>category==='All'||p.cat===category?btn(photo(i)+safe(p.name)+'<small>'+money(p.price)+' · '+(isFinite(available(p))?available(p)+' left':'Available')+'</small>','add('+i+',1)'):'').join('')+'</div>'+basket().map(x=>row(safe(d.products[x.i].name),row(btn('−','add('+x.i+',-1)')+x.qty+btn('+','add('+x.i+',1)'),'','left'),'line')).join('')+(basket().length?usageView({items:basket(),stage:0})+btn('Checkout · '+money(subtotal()),'checkout()','primary'):''))
+ const old=dialog.open&&dialog.querySelector('.menuPane')
+ const query=old?old.querySelector('input').value:'',scroll=old?old.scrollTop:0
+ const items=basket()
+ const products=d.products.map((p,i)=>{
+  if(category!=='All'&&p.cat!==category)return ''
+  const left=available(p)
+  return btn(photo(i)+'<b>'+safe(p.name)+'</b><small>'+money(p.price)+' · '+(isFinite(left)?left+' left':'Available')+'</small><strong>'+(cart[i]||'+')+'</strong>','add('+i+',1)')
+ }).join('')
+ const lines=items.map(x=>'<div class="cartItem">'+photo(x.i)+'<div><b>'+safe(d.products[x.i].name)+'</b><div class="stepper">'+btn('−','add('+x.i+',-1)')+x.qty+btn('+','add('+x.i+',1)')+'</div></div><b>'+money(x.price*x.qty)+'</b></div>').join('')
+ modal('New order','<div class="register"><div class="menuPane"><input aria-label="Search dishes" placeholder="Search dishes" oninput="filterMenu(this.value)">'+tabs(cats(),category,'setCategory')+'<div class="products">'+products+'</div><p class="emptyMenu" hidden>No dishes found</p></div>'+
+ '<div class="cartPane"><h3>'+icon('shopping-cart')+' Current order · '+sum(items,x=>x.qty)+'</h3><div class="cartList">'+(lines?lines+'<details><summary>Ingredients · '+(shortage(items).length?'Low stock':'Stock check')+'</summary>'+usageView({items,stage:0})+'</details>':'<p>Select a dish to start your order.</p>')+'</div>'+
+ (lines?btn('Checkout · '+money(subtotal()),'checkout()','primary'):'')+'</div></div>')
+ const pane=dialog.querySelector('.menuPane')
+ pane.querySelector('input').value=query
+ filterMenu(query)
+ pane.scrollTop=scroll
 }
 const channels=['Counter','Phone','WhatsApp','Website']
 const mobile=phone=>field('phone','Mobile for loyalty (optional)',phone,'tel','pattern="[0-9]{10}"')
