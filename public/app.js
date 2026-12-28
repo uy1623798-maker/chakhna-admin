@@ -255,3 +255,28 @@ function liveTotals(m,full=false){
  if(full)stats.push(['Est. net profit',m.profit])
  return '<section class="liveTotals">'+row('<b>'+['Today','Yesterday','Last 7 days','Last 30 days'][period]+' · '+m.all.length+' orders</b>',page==='Reports'?'':link('Reports','View reports'))+'<div class="totalsList">'+stats.map(([name,value])=>'<div><small>'+name+'</small><strong>'+money(value)+'</strong></div>').join('')+'</div><small>'+(m.all.length?'Open bills move to sales on completion. Collections include recorded payments less refunds.':'No orders recorded for this period. New bills appear here as soon as they are placed.')+'</small></section>'
 }
+if (staticDemo && new URLSearchParams(location.search).get('demo') === 'three-matches') {
+ window.addEventListener('load', async () => {
+  for (let attempt=0; attempt<100 && (typeof d==='undefined' || !d || busy); attempt++) await new Promise(resolve=>setTimeout(resolve,50))
+  if (!d || busy) return
+  const target = location.hash === '#kitchen' ? 'Kitchen' : 'Orders'
+  history.replaceState(null, '', location.pathname + location.hash)
+  const batch = 'three-matches-v1'
+  if (!d.orders.some(order => order.demoBatch === batch)) {
+   const i = d.products.findIndex(product => product.name === 'Chilli Chicken')
+   if (i < 0) return alert('Chilli Chicken is missing from this menu.')
+   let id = d.orders.reduce((max, order) => Math.max(max, order.id), 1000)
+   for (const name of ['Aman', 'Riya', 'Kabir']) {
+    const item = makeLine(i, 1, 'Pack')
+    d.orders.unshift({
+     id: ++id, demoBatch: batch, date: date(), time: time(), stage: 0,
+     staff: actor, channel: 'Counter', notes: 'Same order demo', taste: '',
+     customer: null, guest: name + ' (Test)', discount: 0, tip: 0, coupon: 0,
+     total: item.price, items: [item], payments: []
+    })
+   }
+   await save('Added 3 matching test orders')
+  }
+  nav(target)
+ })
+}
