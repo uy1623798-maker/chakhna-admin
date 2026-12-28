@@ -43,14 +43,16 @@ function findCustomer(q){
 }
 function chooseCustomer(i){
  const e=$('form').elements,c=d.customers[i]||{}
- e.phone.value=c.phone||'';e.name.value=c.name||'';e.taste.value=c.taste||''
+ for(const key of ['phone','name','taste','area','dob'])e[key].value=c[key]||''
+ e.phone.dataset.selected=i
+ $('#customerHint').textContent=i<0?'Enter mobile to save a customer profile.':'Linked to '+cid(i)+' · '+c.name
  e.lookup.value=i<0?'':cid(i)
  $('#matches').innerHTML=''
 }
 function checkout(){
  const selected=basket()
  form('Confirm order',btn('Edit items','pos()')+selected.map(x=>select('mode'+x.i,x.qty+' × '+safe(d.products[x.i].name)+' · '+money(x.qty*x.price),modes)).join('')+
- field('lookup','Loyal customer · search ID, mobile or name','','search','oninput="findCustomer(this.value)"')+'<div id="matches"></div>'+btn('+ New customer','chooseCustomer(-1)')+mobile('')+field('name','Customer name')+field('taste','Taste preference')+field('notes','Kitchen instructions')+select('channel','Channel',channels.slice(0,3))+
+ field('lookup','Loyal customer · search ID, mobile or name','','search','oninput="findCustomer(this.value)"')+'<div id="matches"></div>'+btn('+ New customer','chooseCustomer(-1)')+'<small id="customerHint" aria-live="polite">Enter mobile to save a profile. Leave blank for walk-in.</small>'+mobile('')+field('name','Customer name')+field('area','Locality (optional)')+field('dob','Birthday (optional)','','date','max="'+date()+'"')+field('taste','Taste preference')+field('notes','Kitchen instructions')+select('channel','Channel',channels.slice(0,3))+
  select('coupon','Offer',['None',...d.offers.map(o=>o.code+' · '+money(o.amount))])+field('discount','Discount ₹',0,'number')+field('tip','Tip / extra ₹',0,'number')+field('manual','Manual final total ₹ (optional)','','number')+select('method','Payment',['Unpaid',...methods.map(m=>'Paid · '+m)])+field('ref','Reference')+'<h3 id=total></h3>',f=>{
  const items=selected.map(x=>makeLine(x.i,x.qty,modes[f['mode'+x.i]]))
  const errors=shortage(items)
@@ -61,14 +63,32 @@ function checkout(){
  const discount=base+tip-total
  if(total<0||discount>base||discount<offer)return alert('Check total and offers')
  let customer=f.phone?d.customers.findIndex(c=>c.phone===f.phone):null
- if(customer===-1)customer=d.customers.push({name:f.name||'Guest',phone:f.phone,created:date()})-1
- if(customer!=null)d.customers[customer].taste=f.taste
+ if(customer===-1)customer=d.customers.push({phone:f.phone,created:date(),consent:false})-1
+ if(customer!=null){
+  const c=d.customers[customer]
+  c.name=f.name.trim()||c.name||'Guest'
+  for(const key of ['area','dob','taste'])if(f[key].trim())c[key]=f[key].trim()
+  f.name=c.name
+ }
  const id=(d.orders[0]?.id||1000)+1
  d.orders.unshift({id,date:date(),time:time(),stage:0,staff:actor,channel:channels[f.channel],notes:f.notes,taste:f.taste,customer,guest:f.name,discount,tip,coupon:+f.coupon,total,items,payments:+f.method?[{method:methods[f.method-1],amount:total,ref:f.ref,date:date()}]:[]})
  page='Orders';filter='All';save('Created #'+id)
  },'Confirm order')
  const e=$('form').elements
- e.phone.onchange=()=>{const i=d.customers.findIndex(c=>c.phone===e.phone.value);if(i>=0)chooseCustomer(i)}
+ e.phone.oninput=()=>{
+  const value=e.phone.value
+  const previous=d.customers[e.phone.dataset.selected]
+  if(previous&&previous.phone!==value){chooseCustomer(-1);e.phone.value=value}
+  const i=d.customers.findIndex(c=>c.phone===value&&value)
+  if(i>=0)chooseCustomer(i)
+  else $('#customerHint').textContent=value?'New profile will be saved with this order.':'Walk-in · enter mobile to save a profile.'
+ }
+ e.lookup.addEventListener('input',()=>{
+  if(e.lookup.value.trim()&&e.phone.dataset.selected>=0){
+   const query=e.lookup.value
+   chooseCustomer(-1);e.lookup.value=query;findCustomer(query)
+  }
+ })
  ;($('form').oninput=()=>{$('#total').textContent='Total '+money(e.manual.value===''?subtotal()-Number(e.discount.value)-(d.offers[e.coupon.value-1]?.amount||0)+Number(e.tip.value):Number(e.manual.value))})()
 }
 function searchRows(q){document.querySelectorAll('article tbody tr').forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(q.toLowerCase()))}
@@ -77,7 +97,9 @@ function profile(i){
  const a=d.orders.filter(o=>o.customer===i&&o.stage===4)
  const items=a.flatMap(o=>o.items)
  const top=d.products.map((p,j)=>[p.name,sum(items.filter(x=>x.i===j),x=>x.qty)]).sort((x,y)=>y[1]-x[1])[0]
- return '<p>Last 7 days · '+a.filter(o=>o.date>=date(6)).length+' visits<br>Favourite · '+(top?.[1]?safe(top[0]):'—')+'<br>Last packing · '+safe(items[0]?.mode||'—')+'</p>'
+ const orders=d.orders.filter(o=>o.customer===i)
+ const history=orders.length?'<details open><summary>Order history · '+orders.length+'</summary>'+orders.map(o=>'<p><b>#'+o.id+' · '+safe(o.date)+' · '+safe(stages[o.stage])+' · '+money(o.total)+'</b><br>'+o.items.map(x=>x.qty+' × '+safe(x.title||d.products[x.i].name)+' · '+safe(x.mode||'Pack')).join('<br>')+'<br>'+safe([o.taste,o.notes].filter(Boolean).join(' · '))+'</p>').join('')+'</details>':''
+ return history+'<p>Last 7 days · '+a.filter(o=>o.date>=date(6)).length+' visits<br>Favourite · '+(top?.[1]?safe(top[0]):'—')+'<br>Last packing · '+safe(items[0]?.mode||'—')+'</p>'
 }
 function inactive(){
  return panel('Inactive customers · 30+ days',table('Customer|Last visit|Comeback',customerRows().filter(x=>x.a.length&&x.a[0].date<=date(30)).map(({c,a})=>[safe(c.name),a[0].date,c.consent?'<a target=_blank rel=noopener href="https://wa.me/91'+encodeURIComponent(c.phone)+'?text=We%20miss%20you%20at%20Chakhna!">Review WhatsApp</a>':'Opted out'])))
