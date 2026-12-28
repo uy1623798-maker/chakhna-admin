@@ -1,3 +1,4 @@
+import {findMatches,MatchBoard} from './Matches.jsx'
 import React,{useState,useEffect,useLayoutEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
@@ -53,8 +54,9 @@ function Connection(){
  {info.rejected>info.placed&&' · Order submission failed at '+last(info.rejected)}
  {open.length>0&&<button className="link" onClick={()=>nav('Orders')}>{open.length} new pickup · #{open[0].id}</button>}</>:'Laptop disconnected · Check the outlet server'}</div>
 }
-function Ticket({order:o}){
- return <section><div className="row head"><h3>#{o.id} · {o.time}</h3><Template html={tick(o.stage)}/></div>
+function Ticket({order:o,matches}){
+ return <section id={"ticket-"+o.id} tabIndex={-1} className="orderTicket"><div className="row head"><h3>#{o.id} · {o.time}</h3><Template html={tick(o.stage)}/></div>
+ {matches.map((g,i)=><div className="ticketMatch" key={i}>{g.exact?'Same order':g.title} · {g.rows.filter(r=>r.order!==o).map(({order:t})=>'#'+t.id+' '+(t.guest||d.customers[t.customer]?.name||'Walk-in')).join(', ')}</div>)}
  <b>{o.customer!=null&&cid(o.customer)+' · '}{o.guest||d.customers[o.customer]?.name||'Walk-in'}</b>
  <p>{o.channel} · {o.taste||'Regular'}</p>
  {o.items.map((x,j)=><div className="row line" key={j}><button className="plain" onClick={()=>finishLine(o.id,j)}>{x.done||o.stage===3?'☑ ':'☐ '}{x.qty} × {x.title||d.products[x.i].name}</button><span className="badge gray">{x.mode||'Pack'}</span></div>)}
@@ -65,10 +67,11 @@ function Ticket({order:o}){
 function Orders({kitchenOnly}){
  const [query,setQuery]=useState(''),[status,setStatus]=useState('All')
  const open=d.orders.filter(active).reverse()
+ const matches=findMatches(open)
  const history=d.orders.filter(o=>(status==='All'||status===stages[o.stage]||status==='Open'&&active(o)||status==='Unpaid'&&o.stage<5&&due(o)>0)&&
  [o.id,o.guest,d.customers[o.customer]?.name,d.customers[o.customer]?.phone,o.customer!=null?cid(o.customer):'',o.channel,o.date,o.time,o.total,stages[o.stage]].join(' ').toLowerCase().includes(query.toLowerCase()))
- return <>{!kitchenOnly&&<Template html={liveTotals(metrics(),true)}/>}<Template html={batch()}/>
- <div className="tiles">{open.length?open.map(o=><Ticket key={o.id} order={o}/>):<p>No open tickets</p>}</div>
+ return <>{!kitchenOnly&&<Template html={liveTotals(metrics(),true)}/>}<MatchBoard groups={matches}/>
+ <div className="tiles">{open.length?open.map(o=><Ticket key={o.id} order={o} matches={matches.filter(g=>g.rows.some(r=>r.order===o))}/>):<p>No open tickets</p>}</div>
  {!kitchenOnly&&<><section><h3>Website pickup</h3><p><a target="_blank" rel="noopener" href="order.html">Open customer ordering page ↗</a></p>{window.pickupLinks?.map(url=><p key={url}>Phone · Same Wi-Fi · <a href={url} target="_blank" rel="noopener">{url}</a></p>)}</section>
  <section><h3>Order history</h3><input style={{marginTop:14,width:'100%'}} type="search" placeholder="Search…" value={query} onChange={e=>setQuery(e.target.value)}/>
  <div className="tabs">{filters.map(v=><button key={v} className={v===status?'selected':''} onClick={()=>setStatus(v)}>{v}</button>)}</div>

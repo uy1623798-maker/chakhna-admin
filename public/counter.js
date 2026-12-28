@@ -6,15 +6,6 @@ function tick(stage){
 function paymentBadge(o){
  return o.stage>4?'—':badge((due(o)>0?paid(o)?'Partial':'Unpaid':'Paid')+(paid(o)?' · '+o.payments.at(-1).method:''),due(o)>0?'red':'green')
 }
-function batch(){
- const pending=d.orders.filter(o=>o.stage<3)
- const matches=d.products.map((p,i)=>{
- const group=pending.filter(o=>o.items.some(x=>x.i===i&&!x.done))
- if(group.length<2)return ''
- return row('<b>'+safe(p.name)+' × '+sum(group,o=>sum(o.items.filter(x=>x.i===i&&!x.done),x=>x.qty))+'</b>',group.map(o=>'#'+o.id).join(', '),'line')
- }).join('')
- return matches?panel('Prepare together','<small>Check taste preferences before combining batches.</small>'+matches):''
-}
 function finishLine(id,j){
  const o=d.orders.find(x=>x.id===id)
  if(o.stage!==2)return alert('Tick individual dishes during preparation.')

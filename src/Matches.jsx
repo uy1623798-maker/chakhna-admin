@@ -1,0 +1,57 @@
+import React from 'react'
+
+function groupBy(rows,key){
+ const groups=new Map()
+ for(const row of rows){
+  const id=key(row)
+  if(!groups.has(id))groups.set(id,[])
+  groups.get(id).push(row)
+ }
+ return [...groups.values()].filter(group=>group.length>1)
+}
+
+export function findMatches(open){
+ const orders=open.filter(o=>o.stage<3).map(order=>{
+  const quantities=new Map()
+  for(const x of order.items){
+   if(x.done)continue
+   const key=JSON.stringify([x.i,x.title||d.products[x.i].name])
+   const dish=quantities.get(key)||{key,name:x.title||d.products[x.i].name,qty:0}
+   dish.qty+=x.qty
+   quantities.set(key,dish)
+  }
+  const dishes=[...quantities.values()].sort((a,b)=>a.key.localeCompare(b.key))
+  const signature=order.items.some(x=>x.done)?'partial-'+order.id:JSON.stringify(dishes)
+  return {order,dishes,signature}
+ }).filter(x=>x.dishes.length)
+ const exact=groupBy(orders,x=>x.signature).map(rows=>({
+  exact:true,rows,title:rows[0].dishes.map(x=>x.name+' × '+x.qty).join(' + ')+' per order'
+ }))
+ const shared=groupBy(orders.flatMap(row=>row.dishes.map(dish=>({...row,dish}))),x=>x.dish.key)
+  .filter(rows=>new Set(rows.map(x=>x.signature)).size>1)
+  .map(rows=>({rows,title:rows[0].dish.name}))
+ return [...exact,...shared]
+}
+
+export function MatchBoard({groups}){
+ if(!groups.length)return null
+ return <section className="matchBoard" aria-live="polite">
+  <h3>Matching orders</h3>
+  {groups.map(({exact,rows,title},index)=>{
+   const plates=rows.reduce((n,r)=>n+(exact?r.dishes.reduce((v,x)=>v+x.qty,0):r.dish.qty),0)
+   return <div className="matchGroup" key={index}>
+    <div className="matchHeading"><span className={'badge '+(exact?'red':'purple')}>{exact?'Same order':'Shared dish'}</span>
+     <b>{title}</b><strong>{rows.length} orders · {plates} plates</strong></div>
+    <div className="matchList">{rows.map(({order:o,dish})=>{
+     const lines=o.items.filter(x=>!x.done&&(exact||dish.key===JSON.stringify([x.i,x.title||d.products[x.i].name])))
+     return <button key={o.id} onClick={()=>document.getElementById('ticket-'+o.id)?.focus()}>
+      <b>#{o.id} · {o.guest||d.customers[o.customer]?.name||'Walk-in'}</b>
+      <small>{lines.map(x=>x.qty+' '+(x.mode||'Pack')).join(' + ')} · {stages[o.stage]}</small>
+      {(o.taste||o.notes)&&<span>{[o.taste,o.notes].filter(Boolean).join(' · ')}</span>}
+     </button>
+    })}</div>
+    {rows.some(({order})=>order.notes||order.taste)&&<small>Check each ticket’s taste and instructions before cooking together.</small>}
+   </div>
+  })}
+ </section>
+}
